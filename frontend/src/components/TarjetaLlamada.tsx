@@ -1,60 +1,62 @@
 import {
   CheckCircle2,
   Clock,
-  Laptop,
+  Phone,
   Building2,
   UserCheck,
   UserX,
   Pencil,
   Trash2,
+  History,
 } from 'lucide-react';
-import type { EntradaTaller } from '../type/control-it';
+import type { LlamadaTaller } from '../hook/useLLamada';
 import { BotonConfirmar } from './BotonConfirmar';
 import { ESTILOS_PRIORIDAD } from '../utils/PrioridadEstilos';
 
-interface TarjetaEntradaProps {
-  entrada: EntradaTaller;
+interface TarjetaLlamadaProps {
+  llamada: LlamadaTaller;
   onAlternarEstado: (id: string) => void;
-  onEditar: (entrada: EntradaTaller) => void;
+  onEditar: (llamada: LlamadaTaller) => void;
   onEliminar: (id: string) => void;
 }
 
-export function TarjetaEntrada({
-  entrada,
+export function TarjetaLlamada({
+  llamada,
   onAlternarEstado,
   onEditar,
   onEliminar,
-}: TarjetaEntradaProps) {
-  const esFinalizada = entrada.estado === 'Finalizada';
-  const estiloPrioridad = ESTILOS_PRIORIDAD[entrada.prioridad];
+}: TarjetaLlamadaProps) {
+  const esFinalizada = llamada.estado === 'Finalizada';
+  const estiloPrioridad = ESTILOS_PRIORIDAD[llamada.prioridad];
 
   return (
     <div
       className={`bg-slate-900 p-4 rounded-lg border border-slate-700 ${estiloPrioridad.borde} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow hover:border-slate-600 transition`}
     >
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="text-blue-400 font-mono font-bold text-sm">{entrada.id}</span>
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-indigo-400 font-mono font-bold text-sm">{llamada.id}</span>
           <span className={`text-xs px-2 py-0.5 rounded ${estiloPrioridad.badge}`}>
             Prioridad: {estiloPrioridad.etiqueta}
           </span>
+          <span className="text-xs text-slate-500">{llamada.fecha}</span>
         </div>
 
-        <h3 className="text-base font-medium mt-1">Cliente: {entrada.cliente}</h3>
+        <h3 className="text-base font-medium">Cliente: {llamada.cliente}</h3>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 mt-1">
-          <span className="flex items-center gap-1">
-            <Laptop className="w-3.5 h-3.5 text-slate-500" />
-            {entrada.dispositivo}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400">
+          <span className="flex items-center gap-1 text-slate-300">
+            <Phone className="w-3.5 h-3.5 text-indigo-400" />
+            {llamada.telefono}
           </span>
           <span className="flex items-center gap-1">
             <Building2 className="w-3.5 h-3.5 text-slate-500" />
-            {entrada.para}
+            {llamada.empresa}
           </span>
-          {entrada.tecnicoAsignado ? (
+          {llamada.tecnicoAsignado ? (
             <span className="flex items-center gap-1 text-slate-300">
               <UserCheck className="w-3.5 h-3.5 text-blue-400" />
-              {entrada.tecnicoAsignado}
+              {llamada.tecnicoAsignado}
             </span>
           ) : (
             <span className="flex items-center gap-1 text-amber-400/90 font-medium">
@@ -63,12 +65,23 @@ export function TarjetaEntrada({
             </span>
           )}
         </div>
+
+        <p className="text-xs text-slate-400 bg-slate-800/70 border border-slate-800 rounded px-2.5 py-1.5 mt-1">
+          {llamada.motivo}
+        </p>
+
+        {llamada.ultimaEdicion && (
+          <p className="text-[11px] text-sky-300/90 flex items-center gap-1 pt-0.5">
+            <History className="w-3 h-3 shrink-0 text-sky-400" />
+            Editado por {llamada.ultimaEdicion.tecnico} · {llamada.ultimaEdicion.fecha}
+          </p>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 self-end sm:self-center">
+      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
         <button
           type="button"
-          onClick={() => onAlternarEstado(entrada.id)}
+          onClick={() => onAlternarEstado(llamada.id)}
           title="Haz clic para cambiar el estado"
           className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
             esFinalizada
@@ -81,22 +94,22 @@ export function TarjetaEntrada({
           ) : (
             <Clock className="w-3.5 h-3.5" />
           )}
-          {entrada.estado}
+          {llamada.estado}
         </button>
 
         <button
           type="button"
-          onClick={() => onEditar(entrada)}
-          title="Editar registro"
+          onClick={() => onEditar(llamada)}
+          title="Editar llamada"
           className="p-2 text-slate-400 hover:text-blue-400 hover:bg-slate-800 rounded-lg transition cursor-pointer"
         >
           <Pencil className="w-4 h-4" />
         </button>
 
         <BotonConfirmar
-          onConfirmar={() => onEliminar(entrada.id)}
+          onConfirmar={() => onEliminar(llamada.id)}
           textoConfirmar="¿Borrar?"
-          title="Eliminar registro"
+          title="Eliminar llamada"
           className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg"
         >
           <Trash2 className="w-4 h-4" />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PhoneCall, Laptop } from 'lucide-react';
 import { CarruselLateral } from './components/CarruselLateral';
 import { CabeceraApp } from './components/CabeceraApp';
-import { ModalNuevaEntrada } from './components/ModalNuevaEntrada';
+import { ModalNuevaEntrada, type EntradaConEdicion } from './components/ModalNuevaEntrada';
 import { ModalNuevaLlamada } from './components/ModalNuevaLlamada';
 import { BarraFiltros } from './components/BarraFiltros';
 import { TarjetasMetricas } from './components/TarjetasMetricas';
@@ -10,7 +10,6 @@ import { ListadoRegistros } from './components/ListadoRegistros';
 import { useEntradasTaller } from './hook/useEntradaTaller';
 import { useLlamadasTaller, type LlamadaTaller } from './hook/useLLamada';
 import { useFiltrosTaller } from './hook/useFiltrosTaller';
-import type { EntradaTaller } from './type/control-it';
 import { exportarWord, exportarPDF } from './utils/exportarDatos';
 import './App.css';
 
@@ -19,6 +18,8 @@ type VistaActiva = 'taller' | 'llamadas';
 function App() {
   const {
     entradas,
+    cargando: cargandoEntradas,
+    error: errorEntradas,
     agregarEntrada,
     editarEntrada,
     alternarEstado,
@@ -28,6 +29,8 @@ function App() {
 
   const {
     llamadas,
+    cargando: cargandoLlamadas,
+    error: errorLlamadas,
     agregarLlamada,
     editarLlamada,
     alternarEstadoLlamada,
@@ -36,7 +39,7 @@ function App() {
 
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('taller');
   const [modalEntradaAbierto, setModalEntradaAbierto] = useState(false);
-  const [entradaEnEdicion, setEntradaEnEdicion] = useState<EntradaTaller | null>(null);
+  const [entradaEnEdicion, setEntradaEnEdicion] = useState<EntradaConEdicion | null>(null);
   const [modalLlamadaAbierto, setModalLlamadaAbierto] = useState(false);
   const [llamadaEnEdicion, setLlamadaEnEdicion] = useState<LlamadaTaller | null>(null);
 
@@ -64,9 +67,13 @@ function App() {
     setModalEntradaAbierto(true);
   };
 
-  const abrirEditarEntrada = (entrada: EntradaTaller) => {
+  const abrirEditarEntrada = (entrada: EntradaConEdicion) => {
     setEntradaEnEdicion(entrada);
     setModalEntradaAbierto(true);
+  };
+
+  const manejarActualizarEntrada = (actualizada: EntradaConEdicion) => {
+    void editarEntrada(actualizada.id, actualizada);
   };
 
   const abrirNuevaLlamada = () => {
@@ -77,6 +84,10 @@ function App() {
   const abrirEditarLlamada = (llamada: LlamadaTaller) => {
     setLlamadaEnEdicion(llamada);
     setModalLlamadaAbierto(true);
+  };
+
+  const manejarActualizarLlamada = (actualizada: LlamadaTaller) => {
+    void editarLlamada(actualizada.id, actualizada);
   };
 
   const manejarExportarWord = () =>
@@ -103,11 +114,11 @@ function App() {
         }}
       />
 
-      {/* Franja vertical izquierda de arriba hasta el final con logo y carrusel de técnicos */}
+      {/* Franja superior en móvil y barra vertical izquierda en escritorio */}
       <CarruselLateral />
 
-      {/* Contenedor desplazado exactamente el ancho de la franja lateral */}
-      <div className="pl-28 sm:pl-36 pr-4 sm:pr-6 py-6 relative z-10">
+      {/* Contenedor desplazado abajo en móvil y a la derecha en escritorio */}
+      <div className="pt-24 sm:pt-6 sm:pl-36 pr-4 sm:pr-6 pb-6 relative z-10">
         <div className="max-w-5xl mx-auto">
           <CabeceraApp
             esVistaLlamadas={esVistaLlamadas}
@@ -118,6 +129,18 @@ function App() {
             onAbrirNuevaLlamada={abrirNuevaLlamada}
             onAbrirNuevaEntrada={abrirNuevaEntrada}
           />
+
+          {(errorEntradas || errorLlamadas) && (
+            <div className="mb-4 rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+              {errorEntradas ?? errorLlamadas}
+            </div>
+          )}
+
+          {(cargandoEntradas || cargandoLlamadas) && (
+            <div className="mb-4 text-sm text-slate-400">
+              Sincronizando datos con el servidor...
+            </div>
+          )}
 
           <div className="flex gap-2 mb-6 bg-slate-800/80 p-1 rounded-xl border border-slate-700 w-fit">
             <button
@@ -187,7 +210,7 @@ function App() {
           setEntradaEnEdicion(null);
         }}
         onAddEntrada={agregarEntrada}
-        onUpdateEntrada={editarEntrada}
+        onUpdateEntrada={manejarActualizarEntrada}
         entradaAEditar={entradaEnEdicion}
       />
 
@@ -198,7 +221,7 @@ function App() {
           setLlamadaEnEdicion(null);
         }}
         onAddLlamada={agregarLlamada}
-        onUpdateLlamada={editarLlamada}
+        onUpdateLlamada={manejarActualizarLlamada}
         llamadaAEditar={llamadaEnEdicion}
       />
     </div>

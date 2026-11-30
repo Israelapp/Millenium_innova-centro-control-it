@@ -1,6 +1,6 @@
 import { TarjetaEntrada } from './TarjetaEntrada';
 import { TarjetaLlamada } from './TarjetaLlamada';
-import type { EntradaTaller } from '../type/control-it';
+import type { EntradaConEdicion } from './ModalNuevaEntrada';
 import type { LlamadaTaller } from '../hook/useLLamada';
 
 interface ListadoRegistrosProps {
@@ -8,10 +8,10 @@ interface ListadoRegistrosProps {
   terminoBusqueda: string;
   hayFiltrosActivos: boolean;
   onLimpiarFiltros: () => void;
-  entradasFiltradas: EntradaTaller[];
+  entradasFiltradas: EntradaConEdicion[];
   llamadasFiltradas: LlamadaTaller[];
   onAlternarEstadoEntrada: (id: string) => void;
-  onEditarEntrada: (entrada: EntradaTaller) => void;
+  onEditarEntrada: (entrada: EntradaConEdicion) => void;
   onEliminarEntrada: (id: string) => void;
   onAlternarEstadoLlamada: (id: string) => void;
   onEditarLlamada: (llamada: LlamadaTaller) => void;

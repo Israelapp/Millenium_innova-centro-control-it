@@ -1,0 +1,35 @@
+from sqlalchemy import Column, String, Text
+from .database import Base
+
+
+class EntradaTallerDB(Base):
+    __tablename__ = "entradas_taller"
+
+    id = Column(String(32), primary_key=True, index=True)
+    para = Column(String(100), nullable=False, default="MILLENIUM")
+    fecha_alta = Column(String(32), nullable=False)
+    cliente = Column(String(120), nullable=False)
+    prioridad = Column(String(20), nullable=False, default="Media")
+    dispositivo = Column(String(150), nullable=False)
+    diagnostico = Column(Text, nullable=True)
+    mantenimiento = Column(Text, nullable=True)
+    tecnico_asignado = Column(String(100), nullable=True)
+    estado = Column(String(30), nullable=False, default="En proceso")
+    editado_por = Column(String(100), nullable=True)
+    editado_en = Column(String(40), nullable=True)
+
+
+class LlamadaTallerDB(Base):
+    __tablename__ = "llamadas_taller"
+
+    id = Column(String(32), primary_key=True, index=True)
+    cliente = Column(String(120), nullable=False)
+    telefono = Column(String(40), nullable=False)
+    empresa = Column(String(100), nullable=False)
+    motivo = Column(Text, nullable=False)
+    prioridad = Column(String(20), nullable=False, default="Media")
+    tecnico_asignado = Column(String(100), nullable=True)
+    estado = Column(String(30), nullable=False, default="Pendiente")
+    fecha = Column(String(32), nullable=False)
+    editado_por = Column(String(100), nullable=True)
+    editado_en = Column(String(40), nullable=True)

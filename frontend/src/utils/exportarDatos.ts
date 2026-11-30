@@ -15,13 +15,21 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { EntradaTaller } from '../type/control-it';
 import type { LlamadaTaller } from '../hook/useLLamada';
+import type { EntradaConEdicion } from '../components/ModalNuevaEntrada';
+
+type RegistroExportable = EntradaConEdicion | LlamadaTaller;
 
 function obtenerFechaArchivo(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function esLlamada(item: EntradaTaller | LlamadaTaller): item is LlamadaTaller {
+function esLlamada(item: RegistroExportable): item is LlamadaTaller {
   return 'telefono' in item && 'motivo' in item;
+}
+
+function formatearUltimaEdicion(item: RegistroExportable): string {
+  if (!item.ultimaEdicion) return '—';
+  return `${item.ultimaEdicion.tecnico} (${item.ultimaEdicion.fecha})`;
 }
 
 function crearCelda(texto: string, esCabecera = false): TableCell {
@@ -32,7 +40,7 @@ function crearCelda(texto: string, esCabecera = false): TableCell {
           new TextRun({
             text: texto || '—',
             bold: esCabecera,
-            size: esCabecera ? 19 : 18,
+            size: esCabecera ? 18 : 17,
           }),
         ],
       }),
@@ -42,7 +50,7 @@ function crearCelda(texto: string, esCabecera = false): TableCell {
 }
 
 export async function exportarWord(
-  registros: (EntradaTaller | LlamadaTaller)[],
+  registros: RegistroExportable[],
   titulo: string,
   nombreBase: string
 ): Promise<void> {
@@ -52,8 +60,31 @@ export async function exportarWord(
   const esLlamadaVista = esLlamada(registros[0]);
 
   const cabeceras = esLlamadaVista
-    ? ['ID', 'Fecha', 'Cliente', 'Teléfono', 'Empresa', 'Prioridad', 'Técnico', 'Estado', 'Motivo']
-    : ['ID', 'Fecha Alta', 'Cliente', 'Dispositivo', 'Para', 'Prioridad', 'Técnico', 'Estado'];
+    ? [
+        'ID',
+        'Fecha',
+        'Cliente',
+        'Teléfono',
+        'Empresa',
+        'Prioridad',
+        'Técnico',
+        'Estado',
+        'Motivo',
+        'Última edición',
+      ]
+    : [
+        'ID',
+        'Fecha Alta',
+        'Cliente',
+        'Dispositivo',
+        'Falla',
+        'Resolución',
+        'Para',
+        'Prioridad',
+        'Técnico',
+        'Estado',
+        'Última edición',
+      ];
 
   const filasTabla = registros.map((item) => {
     const valores = esLlamada(item)
@@ -67,16 +98,20 @@ export async function exportarWord(
           item.tecnicoAsignado || 'Sin asignar',
           item.estado,
           item.motivo,
+          formatearUltimaEdicion(item),
         ]
       : [
           item.id,
           item.fechaAlta,
           item.cliente,
           item.dispositivo,
+          item.diagnostico || '—',
+          item.mantenimiento || '—',
           item.para,
           item.prioridad,
           item.tecnicoAsignado || 'Sin asignar',
           item.estado,
+          formatearUltimaEdicion(item),
         ];
 
     return new TableRow({
@@ -127,7 +162,7 @@ export async function exportarWord(
 }
 
 export function exportarPDF(
-  registros: (EntradaTaller | LlamadaTaller)[],
+  registros: RegistroExportable[],
   titulo: string,
   nombreBase: string
 ): void {
@@ -147,8 +182,31 @@ export function exportarPDF(
   const esLlamadaVista = esLlamada(registros[0]);
 
   const columnas = esLlamadaVista
-    ? ['ID', 'Fecha', 'Cliente', 'Teléfono', 'Empresa', 'Prioridad', 'Técnico', 'Estado', 'Motivo']
-    : ['ID', 'Fecha Alta', 'Cliente', 'Dispositivo', 'Para', 'Prioridad', 'Técnico', 'Estado'];
+    ? [
+        'ID',
+        'Fecha',
+        'Cliente',
+        'Teléfono',
+        'Empresa',
+        'Prioridad',
+        'Técnico',
+        'Estado',
+        'Motivo',
+        'Última edición',
+      ]
+    : [
+        'ID',
+        'Fecha Alta',
+        'Cliente',
+        'Dispositivo',
+        'Falla',
+        'Resolución',
+        'Para',
+        'Prioridad',
+        'Técnico',
+        'Estado',
+        'Última edición',
+      ];
 
   const filas = registros.map((item) => {
     if (esLlamada(item)) {
@@ -162,6 +220,7 @@ export function exportarPDF(
         item.tecnicoAsignado || 'Sin asignar',
         item.estado,
         item.motivo,
+        formatearUltimaEdicion(item),
       ];
     }
 
@@ -170,10 +229,13 @@ export function exportarPDF(
       item.fechaAlta,
       item.cliente,
       item.dispositivo,
+      item.diagnostico || '—',
+      item.mantenimiento || '—',
       item.para,
       item.prioridad,
       item.tecnicoAsignado || 'Sin asignar',
       item.estado,
+      formatearUltimaEdicion(item),
     ];
   });
 
@@ -181,7 +243,7 @@ export function exportarPDF(
     head: [columnas],
     body: filas,
     startY: 28,
-    styles: { fontSize: 8.5, cellPadding: 2.5 },
+    styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [30, 41, 59] },
   });
 
