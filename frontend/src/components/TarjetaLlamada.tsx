@@ -10,6 +10,7 @@ import {
   History,
 } from 'lucide-react';
 import type { LlamadaTaller } from '../hook/useLLamada';
+import type { Prioridad } from '../type/control-it';
 import { BotonConfirmar } from './BotonConfirmar';
 import { ESTILOS_PRIORIDAD } from '../utils/PrioridadEstilos';
 
@@ -20,6 +21,14 @@ interface TarjetaLlamadaProps {
   onEliminar: (id: string) => void;
 }
 
+type EstiloPrioridad = (typeof ESTILOS_PRIORIDAD)[Prioridad];
+
+const ESTILO_PRIORIDAD_POR_DEFECTO: EstiloPrioridad = {
+  borde: 'border-l-4 border-l-slate-500',
+  badge: 'bg-slate-800 text-slate-300',
+  etiqueta: 'Normal',
+};
+
 export function TarjetaLlamada({
   llamada,
   onAlternarEstado,
@@ -27,7 +36,14 @@ export function TarjetaLlamada({
   onEliminar,
 }: TarjetaLlamadaProps) {
   const esFinalizada = llamada.estado === 'Finalizada';
-  const estiloPrioridad = ESTILOS_PRIORIDAD[llamada.prioridad];
+
+  const estiloPrioridad: EstiloPrioridad =
+    llamada.prioridad in ESTILOS_PRIORIDAD
+      ? ESTILOS_PRIORIDAD[llamada.prioridad as Prioridad]
+      : {
+          ...ESTILO_PRIORIDAD_POR_DEFECTO,
+          etiqueta: llamada.prioridad || ESTILO_PRIORIDAD_POR_DEFECTO.etiqueta,
+        };
 
   return (
     <div
@@ -49,10 +65,14 @@ export function TarjetaLlamada({
             <Phone className="w-3.5 h-3.5 text-indigo-400" />
             {llamada.telefono}
           </span>
-          <span className="flex items-center gap-1">
-            <Building2 className="w-3.5 h-3.5 text-slate-500" />
-            {llamada.empresa}
-          </span>
+
+          {llamada.empresa && (
+            <span className="flex items-center gap-1">
+              <Building2 className="w-3.5 h-3.5 text-slate-500" />
+              {llamada.empresa}
+            </span>
+          )}
+
           {llamada.tecnicoAsignado ? (
             <span className="flex items-center gap-1 text-slate-300">
               <UserCheck className="w-3.5 h-3.5 text-blue-400" />
