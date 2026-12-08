@@ -36,7 +36,7 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
       setTelefono(llamadaAEditar.telefono);
       setEmpresa(llamadaAEditar.empresa);
       setMotivo(llamadaAEditar.motivo);
-      setPrioridad(llamadaAEditar.prioridad);
+      setPrioridad(llamadaAEditar.prioridad as Prioridad);
       setTecnico(llamadaAEditar.tecnicoAsignado ?? '');
     } else {
       setCliente('');

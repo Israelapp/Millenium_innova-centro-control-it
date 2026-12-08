@@ -13,7 +13,6 @@ import {
 import { saveAs } from 'file-saver';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { EntradaTaller } from '../type/control-it';
 import type { LlamadaTaller } from '../hook/useLLamada';
 import type { EntradaConEdicion } from '../components/ModalNuevaEntrada';
 

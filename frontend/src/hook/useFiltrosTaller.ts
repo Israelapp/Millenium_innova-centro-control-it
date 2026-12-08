@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { FiltroEstado, FiltroPrioridad } from '../components/BarraFiltros';
 import type { LlamadaTaller } from './useLLamada';
-import type { EntradaTaller } from '../type/control-it';
+import type { EntradaTaller, Prioridad } from '../type/control-it';
 
 type VistaActiva = 'taller' | 'llamadas';
+
+type EstadoEntrada = EntradaTaller['estado'];
 
 interface ParamsFiltrosTaller {
   vistaActiva: VistaActiva;
@@ -37,9 +39,11 @@ export function useFiltrosTaller({
     filtroTecnico !== 'Todos' ||
     filtroPrioridad !== 'Todas';
 
-  const coincideFiltrosBase = (
-    item: { estado: string; prioridad: string; tecnicoAsignado?: string | null }
-  ) => {
+  const coincideFiltrosBase = (item: {
+    estado: string;
+    prioridad: string;
+    tecnicoAsignado?: string | null;
+  }) => {
     if (filtroActual !== 'Todos' && item.estado !== filtroActual) return false;
     if (filtroPrioridad !== 'Todas' && item.prioridad !== filtroPrioridad) return false;
     if (filtroTecnico !== 'Todos') {
@@ -84,10 +88,10 @@ export function useFiltrosTaller({
         para: l.empresa,
         fechaAlta: l.fecha,
         cliente: l.cliente,
-        prioridad: l.prioridad,
+        prioridad: l.prioridad as Prioridad,
         dispositivo: l.motivo,
-        tecnicoAsignado: l.tecnicoAsignado,
-        estado: l.estado,
+        tecnicoAsignado: l.tecnicoAsignado ?? null,
+        estado: l.estado as EstadoEntrada,
       }))
     : entradas;
 
