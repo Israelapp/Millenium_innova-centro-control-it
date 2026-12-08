@@ -1,5 +1,4 @@
-flask
-flask-cors
-gunicorn
+﻿fastapi
+uvicorn
 sqlalchemy
 pydantic
