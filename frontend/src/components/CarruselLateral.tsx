@@ -9,14 +9,7 @@ interface DiapositivaVertical {
 }
 
 const DIAPOSITIVAS_VERTICALES: DiapositivaVertical[] = [
-  {
-    id: 'israel',
-    src: '/israelGta.png',
-    alt: 'Israel Castillo - Soporte IT y Sistemas',
-    titulo: 'Israel Castillo',
-    rol: 'Soporte IT y Sistemas',
-  },
-  {
+ {
     id: 'taller-pc',
     // Si renombras el archivo en public/ a taller-pc.jpg, cámbialo aquí a '/taller-pc.jpg'
     src: '/public_taller-pc.jpg',
