@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Laptop, X } from 'lucide-react';
 import type { EntradaTaller, Prioridad } from '../type/control-it';
 import { TECNICOS_TALLER } from '../data/mockData';
 
@@ -67,6 +68,23 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
     }
   }, [isOpen, entradaAEditar]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const overflowPrevio = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const alPulsarTecla = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', alPulsarTecla);
+
+    return () => {
+      document.body.style.overflow = overflowPrevio;
+      window.removeEventListener('keydown', alPulsarTecla);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const esEdicion = Boolean(entradaAEditar);
@@ -126,41 +144,68 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex justify-center items-center p-4 z-50 backdrop-blur-xs">
-      <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl">
-        <h3 className="text-xl font-bold mb-4 text-white">
-          {esEdicion ? `Editar Entrada ${entradaAEditar?.id}` : 'Registrar Nueva Entrada'}
-        </h3>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-entrada-titulo"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 backdrop-blur-md sm:items-center sm:p-4 dark:bg-slate-950/80"
+    >
+      <div className="glass animate-fade-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-700 ring-1 ring-sky-500/20 dark:text-sky-300 dark:ring-sky-400/30">
+              <Laptop className="h-4 w-4" />
+            </span>
+            <h3 id="modal-entrada-titulo" className="truncate text-base font-bold text-ink sm:text-lg">
+              {esEdicion ? `Editar Entrada ${entradaAEditar?.id}` : 'Registrar Nueva Entrada'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar modal"
+            className="icon-btn shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             <div>
-              <label className="block text-sm text-slate-300 mb-1">Cliente</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Cliente
+              </label>
               <input
                 type="text"
                 value={cliente}
                 onChange={(e) => setCliente(e.target.value)}
                 placeholder="Ej. María García"
+                autoFocus
                 required
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm text-slate-300 mb-1">Dispositivo / Equipo</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Dispositivo / Equipo
+              </label>
               <input
                 type="text"
                 value={dispositivo}
                 onChange={(e) => setDispositivo(e.target.value)}
                 placeholder="Ej. Torre HP / Portátil"
                 required
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm text-slate-300 mb-1">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
               Falla / Diagnóstico técnico
             </label>
             <input
@@ -168,12 +213,12 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
               value={diagnostico}
               onChange={(e) => setDiagnostico(e.target.value)}
               placeholder="Ej. Torre no enciende, posible fuente o HDD dañado"
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+              className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-sm text-slate-300 mb-1">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
               Intervención / Resolución
             </label>
             <input
@@ -181,27 +226,31 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
               value={mantenimiento}
               onChange={(e) => setMantenimiento(e.target.value)}
               placeholder="Ej. Cambio de fuente de alimentación y limpieza interna"
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+              className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             <div>
-              <label className="block text-sm text-slate-300 mb-1">Empresa / Sede</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Empresa / Sede
+              </label>
               <input
                 type="text"
                 value={empresa}
                 onChange={(e) => setEmpresa(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm text-slate-300 mb-1">Prioridad</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Prioridad
+              </label>
               <select
                 value={prioridad}
                 onChange={(e) => setPrioridad(e.target.value as Prioridad)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                className="input-glass w-full cursor-pointer rounded-xl px-3 py-2.5 text-sm"
               >
                 {PRIORIDADES.map((nivel) => (
                   <option key={nivel} value={nivel}>
@@ -212,13 +261,15 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 ${esEdicion ? 'sm:grid-cols-2' : ''} gap-4`}>
+          <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${esEdicion ? 'sm:grid-cols-2' : ''}`}>
             <div>
-              <label className="block text-sm text-slate-300 mb-1">Técnico Asignado</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Técnico Asignado
+              </label>
               <select
                 value={tecnico}
                 onChange={(e) => setTecnico(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                className="input-glass w-full cursor-pointer rounded-xl px-3 py-2.5 text-sm"
               >
                 <option value="">-- Sin asignar (pendiente de técnico) --</option>
                 {opcionesTecnicos.map((nombre) => (
@@ -231,11 +282,13 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
 
             {esEdicion && (
               <div>
-                <label className="block text-sm text-slate-300 mb-1">Editado por</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                  Editado por
+                </label>
                 <select
                   value={editadoPor}
                   onChange={(e) => setEditadoPor(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500"
+                  className="input-glass w-full cursor-pointer rounded-xl px-3 py-2.5 text-sm"
                 >
                   {TECNICOS_TALLER.map((nombre) => (
                     <option key={nombre} value={nombre}>
@@ -248,26 +301,26 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
           </div>
 
           {esEdicion && entradaEditando?.ultimaEdicion && (
-            <p className="text-xs text-slate-400 bg-slate-900/80 border border-slate-700/80 rounded-lg px-3 py-2">
+            <p className="panel-inset rounded-xl px-3 py-2 text-xs text-ink-muted">
               Última corrección:{' '}
-              <span className="text-sky-300 font-medium">
+              <span className="font-medium text-sky-700 dark:text-sky-300">
                 {entradaEditando.ultimaEdicion.tecnico}
               </span>{' '}
               ({entradaEditando.ultimaEdicion.fecha})
             </p>
           )}
 
-          <div className="flex justify-end gap-3 mt-6">
+          <div className="mt-5 flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="bg-slate-700 hover:bg-slate-600 text-slate-300 px-4 py-2 rounded-lg font-medium transition cursor-pointer"
+              className="action-btn w-full justify-center px-4 py-2.5 text-sm sm:w-auto sm:py-2"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium transition cursor-pointer"
+              className="btn-primary w-full cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition sm:w-auto sm:py-2"
             >
               {esEdicion ? 'Guardar Cambios' : 'Guardar Entrada'}
             </button>

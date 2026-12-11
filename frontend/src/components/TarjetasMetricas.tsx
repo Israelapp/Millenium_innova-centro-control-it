@@ -16,49 +16,67 @@ export function TarjetasMetricas({ entradas }: TarjetasMetricasProps) {
       etiqueta: 'Total Registros',
       valor: total,
       icono: Layers,
-      estilosIcono: 'bg-blue-950/80 text-blue-400 border-blue-800/60',
-      estilosValor: 'text-white',
+      estilosIcono:
+        'bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/30',
+      estilosValor: 'text-ink',
+      barra: 'bg-sky-500 dark:bg-sky-400',
     },
     {
       etiqueta: 'En Proceso',
       valor: enProceso,
       icono: Clock,
-      estilosIcono: 'bg-amber-950/80 text-amber-400 border-amber-800/60',
-      estilosValor: 'text-amber-300',
+      estilosIcono:
+        'bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
+      estilosValor: 'text-amber-700 dark:text-amber-300',
+      barra: 'bg-amber-500 dark:bg-amber-400',
     },
     {
       etiqueta: 'Finalizadas',
       valor: finalizadas,
       icono: CheckCircle2,
-      estilosIcono: 'bg-emerald-950/80 text-emerald-400 border-emerald-800/60',
-      estilosValor: 'text-emerald-300',
+      estilosIcono:
+        'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
+      estilosValor: 'text-emerald-700 dark:text-emerald-300',
+      barra: 'bg-emerald-500 dark:bg-emerald-400',
     },
     {
       etiqueta: 'Prioridad Alta',
       valor: prioridadAlta,
       icono: AlertTriangle,
-      estilosIcono: 'bg-rose-950/80 text-rose-400 border-rose-800/60',
-      estilosValor: 'text-rose-300',
+      estilosIcono:
+        'bg-rose-500/10 text-rose-700 ring-rose-500/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
+      estilosValor: 'text-rose-700 dark:text-rose-300',
+      barra: 'bg-rose-500 dark:bg-rose-400',
     },
   ];
 
   return (
     <section
       aria-label="Métricas del taller"
-      className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
+      className="mb-5 grid grid-cols-2 gap-2.5 sm:mb-6 sm:gap-4 lg:grid-cols-4"
     >
-      {metricas.map(({ etiqueta, valor, icono: Icono, estilosIcono, estilosValor }) => (
+      {metricas.map(({ etiqueta, valor, icono: Icono, estilosIcono, estilosValor, barra }, indice) => (
         <div
           key={etiqueta}
-          className="bg-slate-800 border border-slate-700 rounded-lg p-4 shadow-md flex items-center justify-between gap-3"
+          className="glass card-hover group relative animate-fade-up overflow-hidden rounded-2xl p-3.5 sm:p-4"
+          style={{ animationDelay: `${indice * 55}ms` }}
         >
-          <div>
-            <p className="text-xs font-medium text-slate-400">{etiqueta}</p>
-            <p className={`text-2xl font-bold mt-1 ${estilosValor}`}>{valor}</p>
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-ink-muted sm:text-[11px]">
+                {etiqueta}
+              </p>
+              <p className={`mt-1 text-2xl font-bold tracking-tight sm:text-3xl ${estilosValor}`}>
+                {valor}
+              </p>
+            </div>
+            <span
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 transition-transform duration-300 group-hover:scale-110 sm:h-11 sm:w-11 ${estilosIcono}`}
+            >
+              <Icono className="h-5 w-5" />
+            </span>
           </div>
-          <div className={`p-2.5 rounded-lg border ${estilosIcono}`}>
-            <Icono className="w-5 h-5" />
-          </div>
+          <span className={`mt-3 block h-1 w-10 rounded-full opacity-80 ${barra}`} />
         </div>
       ))}
     </section>

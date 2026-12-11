@@ -1,10 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>centro-control-it</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Centro de Control y Gestión IT de Millenium Innova y DN Soluciones Informáticas." />
+    <title>Centro de Control IT · Millenium Innova</title>
+    <script>
+      // Aplica el tema guardado antes del primer pintado para evitar parpadeos.
+      (function () {
+        try {
+          var tema = localStorage.getItem('cci-tema') || 'sistema';
+          var oscuro =
+            tema === 'oscuro' ||
+            (tema === 'sistema' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', oscuro);
+          document.documentElement.style.colorScheme = oscuro ? 'dark' : 'light';
+        } catch (error) {
+          /* sin acceso a localStorage */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

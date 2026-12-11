@@ -1,18 +1,3 @@
-import {
-  Document,
-  Packer,
-  Paragraph,
-  Table,
-  TableRow,
-  TableCell,
-  TextRun,
-  WidthType,
-  HeadingLevel,
-  PageOrientation,
-} from 'docx';
-import { saveAs } from 'file-saver';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type { LlamadaTaller } from '../hook/useLLamada';
 import type { EntradaConEdicion } from '../components/ModalNuevaEntrada';
 
@@ -31,7 +16,10 @@ function formatearUltimaEdicion(item: RegistroExportable): string {
   return `${item.ultimaEdicion.tecnico} (${item.ultimaEdicion.fecha})`;
 }
 
-function crearCelda(texto: string, esCabecera = false): TableCell {
+type DocxModule = typeof import('docx');
+
+function crearCelda(docx: DocxModule, texto: string, esCabecera = false) {
+  const { TableCell, Paragraph, TextRun, WidthType } = docx;
   return new TableCell({
     children: [
       new Paragraph({
@@ -48,12 +36,34 @@ function crearCelda(texto: string, esCabecera = false): TableCell {
   });
 }
 
+function descargarBlob(blob: Blob, nombre: string): void {
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  enlace.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function exportarWord(
   registros: RegistroExportable[],
   titulo: string,
   nombreBase: string
 ): Promise<void> {
   if (registros.length === 0) return;
+
+  const docx = await import('docx');
+  const {
+    Document,
+    Packer,
+    Paragraph,
+    Table,
+    TableRow,
+    TextRun,
+    WidthType,
+    HeadingLevel,
+    PageOrientation,
+  } = docx;
 
   const fecha = obtenerFechaArchivo();
   const esLlamadaVista = esLlamada(registros[0]);
@@ -114,7 +124,7 @@ export async function exportarWord(
         ];
 
     return new TableRow({
-      children: valores.map((v) => crearCelda(String(v))),
+      children: valores.map((v) => crearCelda(docx, String(v))),
     });
   });
 
@@ -146,7 +156,7 @@ export async function exportarWord(
             rows: [
               new TableRow({
                 tableHeader: true,
-                children: cabeceras.map((c) => crearCelda(c, true)),
+                children: cabeceras.map((c) => crearCelda(docx, c, true)),
               }),
               ...filasTabla,
             ],
@@ -157,15 +167,20 @@ export async function exportarWord(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `${nombreBase}-${fecha}.docx`);
+  descargarBlob(blob, `${nombreBase}-${fecha}.docx`);
 }
 
-export function exportarPDF(
+export async function exportarPDF(
   registros: RegistroExportable[],
   titulo: string,
   nombreBase: string
-): void {
+): Promise<void> {
   if (registros.length === 0) return;
+
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const fecha = obtenerFechaArchivo();

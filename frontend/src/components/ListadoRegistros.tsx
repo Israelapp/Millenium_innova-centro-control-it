@@ -1,3 +1,4 @@
+import { SearchX } from 'lucide-react';
 import { TarjetaEntrada } from './TarjetaEntrada';
 import { TarjetaLlamada } from './TarjetaLlamada';
 import type { EntradaConEdicion } from './ModalNuevaEntrada';
@@ -36,8 +37,11 @@ export function ListadoRegistros({
 
   if (total === 0) {
     return (
-      <div className="text-center py-10 space-y-3">
-        <p className="text-slate-400 text-sm">
+      <div className="panel-inset flex flex-col items-center gap-3 rounded-2xl px-5 py-10 text-center sm:px-6 sm:py-12">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-500/10 text-sky-700 ring-1 ring-sky-500/20 dark:text-sky-300 dark:ring-sky-400/20">
+          <SearchX className="h-6 w-6" />
+        </span>
+        <p className="max-w-sm text-sm text-ink-muted">
           {terminoBusqueda
             ? `No se encontraron registros para "${terminoBusqueda}".`
             : esVistaLlamadas
@@ -48,7 +52,7 @@ export function ListadoRegistros({
           <button
             type="button"
             onClick={onLimpiarFiltros}
-            className="text-xs text-blue-400 hover:text-blue-300 underline cursor-pointer"
+            className="cursor-pointer rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-500/15 dark:border-sky-400/30 dark:text-sky-300 dark:hover:bg-sky-500/20"
           >
             Limpiar búsqueda y filtros
           </button>
@@ -58,7 +62,7 @@ export function ListadoRegistros({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 sm:space-y-3">
       {esVistaLlamadas
         ? llamadasFiltradas.map((item) => (
             <TarjetaLlamada

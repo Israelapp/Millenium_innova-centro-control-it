@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PhoneCall, Laptop } from 'lucide-react';
+import { AlertCircle, Laptop, PhoneCall } from 'lucide-react';
 import { CarruselLateral } from './components/CarruselLateral';
 import { CabeceraApp } from './components/CabeceraApp';
 import { ModalNuevaEntrada, type EntradaConEdicion } from './components/ModalNuevaEntrada';
@@ -10,6 +10,7 @@ import { ListadoRegistros } from './components/ListadoRegistros';
 import { useEntradasTaller } from './hook/useEntradaTaller';
 import { useLlamadasTaller, type LlamadaTaller } from './hook/useLLamada';
 import { useFiltrosTaller } from './hook/useFiltrosTaller';
+import { useTema } from './hook/useTema';
 import { exportarWord, exportarPDF } from './utils/exportarDatos';
 import './App.css';
 
@@ -36,6 +37,8 @@ function App() {
     alternarEstadoLlamada,
     eliminarLlamada,
   } = useLlamadasTaller();
+
+  const { tema, setTema } = useTema();
 
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('taller');
   const [modalEntradaAbierto, setModalEntradaAbierto] = useState(false);
@@ -97,15 +100,23 @@ function App() {
 
   const manejarExportarPDF = () =>
     esVistaLlamadas
-      ? exportarPDF(llamadasFiltradas, 'Llamadas', 'llamadas-taller')
-      : exportarPDF(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
+      ? void exportarPDF(llamadasFiltradas, 'Llamadas', 'llamadas-taller')
+      : void exportarPDF(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white relative overflow-x-hidden">
+    <div className="relative min-h-[100dvh] overflow-x-hidden bg-app text-ink">
+      {/* Fondo aurora animado, adaptado a cada tema */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="aurora-a animate-drift absolute -left-32 -top-40 h-[32rem] w-[32rem] rounded-full blur-[120px]" />
+        <div className="aurora-b animate-drift-slow absolute -right-40 top-1/3 h-[34rem] w-[34rem] rounded-full blur-[130px]" />
+        <div className="aurora-c animate-drift absolute bottom-[-12rem] left-1/3 h-[30rem] w-[30rem] rounded-full blur-[130px]" />
+      </div>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-grid opacity-70" />
+
       {/* Marca de agua en toda la página */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 opacity-[0.06]"
+        className="watermark pointer-events-none fixed inset-0 z-0 select-none"
         style={{
           backgroundImage: "url('/Milleium.png')",
           backgroundRepeat: 'repeat',
@@ -118,11 +129,13 @@ function App() {
       <CarruselLateral />
 
       {/* Contenedor desplazado abajo en móvil y a la derecha en escritorio */}
-      <div className="pt-24 sm:pt-6 sm:pl-36 pr-4 sm:pr-6 pb-6 relative z-10">
-        <div className="max-w-5xl mx-auto">
+      <div className="relative z-10 px-3 pb-8 pt-24 sm:pl-44 sm:pr-6 sm:pt-6 lg:pr-8">
+        <div className="mx-auto max-w-6xl animate-fade-up">
           <CabeceraApp
             esVistaLlamadas={esVistaLlamadas}
             totalFiltrados={totalFiltrados}
+            tema={tema}
+            onCambiarTema={setTema}
             onExportarWord={manejarExportarWord}
             onExportarPDF={manejarExportarPDF}
             onRestaurarDatos={restaurarDatosEjemplo}
@@ -131,48 +144,73 @@ function App() {
           />
 
           {(errorEntradas || errorLlamadas) && (
-            <div className="mb-4 rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">
-              {errorEntradas ?? errorLlamadas}
+            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 backdrop-blur dark:text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorEntradas ?? errorLlamadas}</span>
             </div>
           )}
 
           {(cargandoEntradas || cargandoLlamadas) && (
-            <div className="mb-4 text-sm text-slate-400">
+            <div className="glass-soft mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-ink-muted">
+              <span className="h-2 w-2 animate-pulse-dot rounded-full bg-sky-500 dark:bg-sky-400" />
               Sincronizando datos con el servidor...
             </div>
           )}
 
-          <div className="flex gap-2 mb-6 bg-slate-800/80 p-1 rounded-xl border border-slate-700 w-fit">
+          {/* Navegación segmentada */}
+          <nav
+            aria-label="Vistas del panel"
+            className="glass-soft mb-5 grid w-full grid-cols-2 gap-1.5 rounded-2xl p-1.5 sm:mb-6 sm:inline-flex sm:w-fit"
+          >
             <button
               type="button"
               onClick={() => setVistaActiva('taller')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer flex items-center gap-2 ${
+              aria-current={!esVistaLlamadas ? 'page' : undefined}
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 sm:px-4 ${
                 !esVistaLlamadas
-                  ? 'bg-blue-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  ? 'btn-primary text-white'
+                  : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
               }`}
             >
-              <Laptop className="w-4 h-4" />
-              Entradas de Taller ({entradas.length})
+              <Laptop className="h-4 w-4 shrink-0" />
+              <span className="min-w-0">
+                <span className="sm:hidden">Taller</span>
+                <span className="hidden sm:inline">Entradas de Taller</span>
+              </span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  !esVistaLlamadas ? 'bg-white/20' : 'bg-[var(--surface-inset)] text-ink-muted'
+                }`}
+              >
+                {entradas.length}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setVistaActiva('llamadas')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer flex items-center gap-2 ${
+              aria-current={esVistaLlamadas ? 'page' : undefined}
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 sm:px-4 ${
                 esVistaLlamadas
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  ? 'btn-accent text-white'
+                  : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
               }`}
             >
-              <PhoneCall className="w-4 h-4" />
-              Llamadas ({llamadas.length})
+              <PhoneCall className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate">Llamadas</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  esVistaLlamadas ? 'bg-white/20' : 'bg-[var(--surface-inset)] text-ink-muted'
+                }`}
+              >
+                {llamadas.length}
+              </span>
             </button>
-          </div>
+          </nav>
 
           <TarjetasMetricas entradas={elementosMetricas} />
 
-          <div className="bg-slate-800/90 rounded-lg p-6 shadow-lg border border-slate-700">
+          <div className="glass rounded-3xl p-3.5 sm:p-6">
             <BarraFiltros
               totalFiltrados={totalFiltrados}
               terminoBusqueda={terminoBusqueda}
@@ -200,6 +238,16 @@ function App() {
               onEliminarLlamada={eliminarLlamada}
             />
           </div>
+
+          <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-ink-faint">
+            <span>
+              © {new Date().getFullYear()} Millenium Innova · DN Soluciones Informáticas
+            </span>
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Soporte IT · 24/7
+            </span>
+          </footer>
         </div>
       </div>
 
