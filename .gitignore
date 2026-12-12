@@ -1,6 +1,8 @@
-cd C:\Proyectos\centro-control-it
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
 
-@"
 # Dependencias y entornos
 node_modules/
 .venv/
@@ -9,17 +11,19 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Entorno y base de datos local
+# Variables de entorno
 .env
 .env.local
 .env.*.local
+
+# Base de datos local y copias de seguridad
 *.db
 *.sqlite
 *.sqlite3
+backups/
 
 # Builds y temporales
 dist/
 build/
 .vite/
 *.log
-"@ | Set-Content -Path "C:\Proyectos\centro-control-it\.gitignore" -Encoding UTF8

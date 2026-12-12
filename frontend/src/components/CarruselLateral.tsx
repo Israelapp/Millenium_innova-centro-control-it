@@ -11,15 +11,15 @@ interface DiapositivaVertical {
 const DIAPOSITIVAS_VERTICALES: DiapositivaVertical[] = [
   {
     id: 'taller-pc',
-    // Si renombras el archivo en public/ a taller-pc.jpg, cámbialo aquí a '/taller-pc.jpg'
-    src: '/public_taller-pc.jpg',
+    // La imagen del carrusel está en public/ y en formato WebP
+    src: '/public_taller-pc.webp',
     alt: 'Hardware y mantenimiento de ordenadores',
     titulo: 'Taller Hardware',
     rol: 'Montaje y reparación',
   },
   {
     id: 'redes',
-    src: '/redes.jpg',
+    src: '/redes.webp',
     alt: 'Infraestructura de redes y telecomunicaciones',
     titulo: 'Telecom y Redes',
     rol: 'Conectividad y servidores',
@@ -44,23 +44,29 @@ export function CarruselLateral() {
       aria-label="Marca y equipo técnico"
       className="fixed left-0 right-0 top-0 z-20 flex h-20 select-none flex-row items-center justify-between gap-2.5 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-xl shadow-black/5 backdrop-blur-xl sm:bottom-0 sm:right-auto sm:h-auto sm:w-40 sm:flex-col sm:justify-between sm:gap-0 sm:border-b-0 sm:border-r sm:px-2.5 sm:py-4"
     >
-      {/* Lockup de marca: Millenium Innova + DN Soluciones Informáticas */}
+      {/* Lockup de marca: Millenium Innova + DNT Soluciones Informáticas */}
       <div className="relative flex shrink-0 items-center gap-2 overflow-hidden rounded-2xl border border-white/10 bg-[#10243f] px-2 py-1.5 shadow-lg shadow-slate-950/25 sm:hidden">
         <div className="h-9 w-9 overflow-hidden rounded-lg border border-white/15 bg-white/5">
           <img
-            src="/Milleium.png"
+            src="/Milleium.webp"
             alt="Millenium Innova"
+            width={448}
+            height={448}
+            decoding="async"
             className="h-full w-full object-cover"
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = '/israelGta.png';
+              e.currentTarget.src = '/israelGta.webp';
             }}
           />
         </div>
         <span className="h-7 w-px bg-white/15" />
         <img
-          src="/dn-soluciones.png"
-          alt="DN Soluciones Informáticas"
+          src="/dnt-soluciones.webp"
+          alt="DNT Soluciones Informáticas"
+          width={240}
+          height={68}
+          decoding="async"
           className="h-6 w-auto max-w-[88px] object-contain"
         />
       </div>
@@ -72,12 +78,15 @@ export function CarruselLateral() {
         />
         <div className="h-14 w-14 overflow-hidden rounded-xl border border-white/15 bg-white/5 shadow-inner">
           <img
-            src="/Milleium.png"
+            src="/Milleium.webp"
             alt="Millenium Innova"
+            width={448}
+            height={448}
+            decoding="async"
             className="h-full w-full object-cover"
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = '/israelGta.png';
+              e.currentTarget.src = '/israelGta.webp';
             }}
           />
         </div>
@@ -86,8 +95,11 @@ export function CarruselLateral() {
         </span>
         <span aria-hidden="true" className="h-px w-full bg-white/10" />
         <img
-          src="/dn-soluciones.png"
-          alt="DN Soluciones Informáticas"
+          src="/dnt-soluciones.webp"
+          alt="DNT Soluciones Informáticas"
+          width={240}
+          height={68}
+          decoding="async"
           className="h-auto w-full max-w-[126px] object-contain"
         />
       </div>
@@ -113,9 +125,13 @@ export function CarruselLateral() {
                 <img
                   src={slide.src}
                   alt={slide.alt}
+                  width={400}
+                  height={535}
+                  loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = '/Milleium.png';
+                    e.currentTarget.src = '/Milleium.webp';
                   }}
                   className="h-full w-14 shrink-0 object-cover object-top sm:w-full"
                 />

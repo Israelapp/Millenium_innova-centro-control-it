@@ -5,6 +5,10 @@ import {
   type EntradaTallerUpdatePayload,
 } from '../services/api';
 
+function describirError(err: unknown, porDefecto: string) {
+  return err instanceof Error ? err.message : porDefecto;
+}
+
 export function useEntradasTaller() {
   const [entradas, setEntradas] = useState<EntradaTaller[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
@@ -17,31 +21,58 @@ export function useEntradasTaller() {
       const data = await entradasApi.listar();
       setEntradas(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar las entradas');
+      setError(describirError(err, 'Error al cargar las entradas'));
+      throw err;
     } finally {
       setCargando(false);
     }
   }, []);
 
   useEffect(() => {
-    void cargarEntradas();
-  }, [cargarEntradas]);
+    let activo = true;
+
+    entradasApi
+      .listar()
+      .then((data) => {
+        if (activo) setEntradas(data);
+      })
+      .catch((err) => {
+        if (activo) setError(describirError(err, 'Error al cargar las entradas'));
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const agregarEntrada = useCallback(async (nueva: EntradaTaller) => {
     setError(null);
-    const creada = await entradasApi.crear(nueva);
-    setEntradas((prev) => [creada, ...prev]);
-    return creada;
+    try {
+      const creada = await entradasApi.crear(nueva);
+      setEntradas((prev) => [creada, ...prev]);
+      return creada;
+    } catch (err) {
+      setError(describirError(err, 'Error al crear la entrada'));
+      throw err;
+    }
   }, []);
 
   const editarEntrada = useCallback(
     async (id: string, cambios: EntradaTallerUpdatePayload) => {
       setError(null);
-      const actualizada = await entradasApi.actualizar(id, cambios);
-      setEntradas((prev) =>
-        prev.map((item) => (item.id === id ? actualizada : item))
-      );
-      return actualizada;
+      try {
+        const actualizada = await entradasApi.actualizar(id, cambios);
+        setEntradas((prev) =>
+          prev.map((item) => (item.id === id ? actualizada : item))
+        );
+        return actualizada;
+      } catch (err) {
+        setError(describirError(err, 'Error al actualizar la entrada'));
+        throw err;
+      }
     },
     []
   );
@@ -61,8 +92,13 @@ export function useEntradasTaller() {
 
   const eliminarEntrada = useCallback(async (id: string) => {
     setError(null);
-    await entradasApi.eliminar(id);
-    setEntradas((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await entradasApi.eliminar(id);
+      setEntradas((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setError(describirError(err, 'Error al eliminar la entrada'));
+      throw err;
+    }
   }, []);
 
   const restaurarDatosEjemplo = useCallback(async () => {

@@ -1,4 +1,4 @@
-﻿fastapi
-uvicorn
-sqlalchemy
-pydantic
+fastapi==0.165.0
+uvicorn==0.55.0
+SQLAlchemy==2.1.9
+pydantic==2.14.4

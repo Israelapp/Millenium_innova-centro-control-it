@@ -1,7 +1,10 @@
 import type { LlamadaTaller } from '../hook/useLLamada';
 import type { EntradaConEdicion } from '../components/ModalNuevaEntrada';
+import type { PedidoTaller } from '../type/control-it';
 
-type RegistroExportable = EntradaConEdicion | LlamadaTaller;
+type RegistroExportable = EntradaConEdicion | LlamadaTaller | PedidoTaller;
+
+type TipoRegistro = 'entrada' | 'llamada' | 'pedido';
 
 function obtenerFechaArchivo(): string {
   return new Date().toISOString().slice(0, 10);
@@ -11,9 +14,109 @@ function esLlamada(item: RegistroExportable): item is LlamadaTaller {
   return 'telefono' in item && 'motivo' in item;
 }
 
+function esPedido(item: RegistroExportable): item is PedidoTaller {
+  return 'articulo' in item && 'cantidad' in item;
+}
+
+function tipoRegistro(item: RegistroExportable): TipoRegistro {
+  if (esPedido(item)) return 'pedido';
+  if (esLlamada(item)) return 'llamada';
+  return 'entrada';
+}
+
 function formatearUltimaEdicion(item: RegistroExportable): string {
   if (!item.ultimaEdicion) return '—';
   return `${item.ultimaEdicion.tecnico} (${item.ultimaEdicion.fecha})`;
+}
+
+function cabecerasExportacion(tipo: TipoRegistro): string[] {
+  if (tipo === 'pedido') {
+    return [
+      'ID',
+      'Fecha',
+      'Cliente',
+      'Teléfono',
+      'Categoría',
+      'Artículo',
+      'Cantidad',
+      'Estado',
+      'Última edición',
+    ];
+  }
+
+  if (tipo === 'llamada') {
+    return [
+      'ID',
+      'Fecha',
+      'Cliente',
+      'Teléfono',
+      'Empresa',
+      'Prioridad',
+      'Técnico',
+      'Estado',
+      'Motivo',
+      'Última edición',
+    ];
+  }
+
+  return [
+    'ID',
+    'Fecha Alta',
+    'Cliente',
+    'Dispositivo',
+    'Falla',
+    'Resolución',
+    'Para',
+    'Prioridad',
+    'Técnico',
+    'Estado',
+    'Última edición',
+  ];
+}
+
+function filaExportacion(item: RegistroExportable): string[] {
+  if (esPedido(item)) {
+    return [
+      item.id,
+      item.fecha,
+      item.cliente,
+      item.telefono,
+      item.categoria,
+      item.articulo,
+      String(item.cantidad),
+      item.estado,
+      formatearUltimaEdicion(item),
+    ];
+  }
+
+  if (esLlamada(item)) {
+    return [
+      item.id,
+      item.fecha,
+      item.cliente,
+      item.telefono,
+      item.empresa,
+      item.prioridad,
+      item.tecnicoAsignado || 'Sin asignar',
+      item.estado,
+      item.motivo,
+      formatearUltimaEdicion(item),
+    ];
+  }
+
+  return [
+    item.id,
+    item.fechaAlta,
+    item.cliente,
+    item.dispositivo,
+    item.diagnostico || '—',
+    item.mantenimiento || '—',
+    item.para,
+    item.prioridad,
+    item.tecnicoAsignado || 'Sin asignar',
+    item.estado,
+    formatearUltimaEdicion(item),
+  ];
 }
 
 type DocxModule = typeof import('docx');
@@ -66,67 +169,17 @@ export async function exportarWord(
   } = docx;
 
   const fecha = obtenerFechaArchivo();
-  const esLlamadaVista = esLlamada(registros[0]);
+  const tipo = tipoRegistro(registros[0]);
+  const cabeceras = cabecerasExportacion(tipo);
 
-  const cabeceras = esLlamadaVista
-    ? [
-        'ID',
-        'Fecha',
-        'Cliente',
-        'Teléfono',
-        'Empresa',
-        'Prioridad',
-        'Técnico',
-        'Estado',
-        'Motivo',
-        'Última edición',
-      ]
-    : [
-        'ID',
-        'Fecha Alta',
-        'Cliente',
-        'Dispositivo',
-        'Falla',
-        'Resolución',
-        'Para',
-        'Prioridad',
-        'Técnico',
-        'Estado',
-        'Última edición',
-      ];
-
-  const filasTabla = registros.map((item) => {
-    const valores = esLlamada(item)
-      ? [
-          item.id,
-          item.fecha,
-          item.cliente,
-          item.telefono,
-          item.empresa,
-          item.prioridad,
-          item.tecnicoAsignado || 'Sin asignar',
-          item.estado,
-          item.motivo,
-          formatearUltimaEdicion(item),
-        ]
-      : [
-          item.id,
-          item.fechaAlta,
-          item.cliente,
-          item.dispositivo,
-          item.diagnostico || '—',
-          item.mantenimiento || '—',
-          item.para,
-          item.prioridad,
-          item.tecnicoAsignado || 'Sin asignar',
-          item.estado,
-          formatearUltimaEdicion(item),
-        ];
-
-    return new TableRow({
-      children: valores.map((v) => crearCelda(docx, String(v))),
-    });
-  });
+  const filasTabla = registros.map(
+    (item) =>
+      new TableRow({
+        children: filaExportacion(item).map((valor) =>
+          crearCelda(docx, String(valor))
+        ),
+      })
+  );
 
   const doc = new Document({
     sections: [
@@ -193,65 +246,9 @@ export async function exportarPDF(
   doc.text(`Fecha de exportación: ${fecha} · Total registros: ${registros.length}`, 14, 23);
   doc.setTextColor(0);
 
-  const esLlamadaVista = esLlamada(registros[0]);
-
-  const columnas = esLlamadaVista
-    ? [
-        'ID',
-        'Fecha',
-        'Cliente',
-        'Teléfono',
-        'Empresa',
-        'Prioridad',
-        'Técnico',
-        'Estado',
-        'Motivo',
-        'Última edición',
-      ]
-    : [
-        'ID',
-        'Fecha Alta',
-        'Cliente',
-        'Dispositivo',
-        'Falla',
-        'Resolución',
-        'Para',
-        'Prioridad',
-        'Técnico',
-        'Estado',
-        'Última edición',
-      ];
-
-  const filas = registros.map((item) => {
-    if (esLlamada(item)) {
-      return [
-        item.id,
-        item.fecha,
-        item.cliente,
-        item.telefono,
-        item.empresa,
-        item.prioridad,
-        item.tecnicoAsignado || 'Sin asignar',
-        item.estado,
-        item.motivo,
-        formatearUltimaEdicion(item),
-      ];
-    }
-
-    return [
-      item.id,
-      item.fechaAlta,
-      item.cliente,
-      item.dispositivo,
-      item.diagnostico || '—',
-      item.mantenimiento || '—',
-      item.para,
-      item.prioridad,
-      item.tecnicoAsignado || 'Sin asignar',
-      item.estado,
-      formatearUltimaEdicion(item),
-    ];
-  });
+  const tipo = tipoRegistro(registros[0]);
+  const columnas = cabecerasExportacion(tipo);
+  const filas = registros.map(filaExportacion);
 
   autoTable(doc, {
     head: [columnas],

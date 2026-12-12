@@ -1,14 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { PhoneCall, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Loader2, PhoneCall, X } from 'lucide-react';
 import type { Prioridad } from '../type/control-it';
 import type { LlamadaTaller } from '../hook/useLLamada';
 import { TECNICOS_TALLER } from '../data/mockData';
+import { useDialogoAccesible } from '../hook/useDialogoAccesible';
+import { generarId } from '../utils/generarId';
 
 interface ModalNuevaLlamadaProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddLlamada: (nueva: LlamadaTaller) => void;
-  onUpdateLlamada?: (actualizada: LlamadaTaller) => void;
+  onAddLlamada: (nueva: LlamadaTaller) => void | Promise<unknown>;
+  onUpdateLlamada?: (actualizada: LlamadaTaller) => void | Promise<unknown>;
   llamadaAEditar?: LlamadaTaller | null;
 }
 
@@ -21,51 +23,39 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
   onUpdateLlamada,
   llamadaAEditar = null,
 }) => {
-  const [cliente, setCliente] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [empresa, setEmpresa] = useState('MILLENIUM');
-  const [motivo, setMotivo] = useState('');
-  const [prioridad, setPrioridad] = useState<Prioridad>('Media');
-  const [tecnico, setTecnico] = useState('');
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (llamadaAEditar) {
-      setCliente(llamadaAEditar.cliente);
-      setTelefono(llamadaAEditar.telefono);
-      setEmpresa(llamadaAEditar.empresa);
-      setMotivo(llamadaAEditar.motivo);
-      setPrioridad(llamadaAEditar.prioridad as Prioridad);
-      setTecnico(llamadaAEditar.tecnicoAsignado ?? '');
-    } else {
-      setCliente('');
-      setTelefono('');
-      setEmpresa('MILLENIUM');
-      setMotivo('');
-      setPrioridad('Media');
-      setTecnico('');
-    }
-  }, [isOpen, llamadaAEditar]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const alPulsarTecla = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', alPulsarTecla);
-
-    return () => {
-      document.body.style.overflow = overflowPrevio;
-      window.removeEventListener('keydown', alPulsarTecla);
-    };
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
+
+  return (
+    <ContenidoLlamada
+      key={llamadaAEditar?.id ?? 'nueva'}
+      onClose={onClose}
+      onAddLlamada={onAddLlamada}
+      onUpdateLlamada={onUpdateLlamada}
+      llamadaAEditar={llamadaAEditar}
+    />
+  );
+};
+
+type ContenidoLlamadaProps = Omit<ModalNuevaLlamadaProps, 'isOpen'>;
+
+const ContenidoLlamada: React.FC<ContenidoLlamadaProps> = ({
+  onClose,
+  onAddLlamada,
+  onUpdateLlamada,
+  llamadaAEditar = null,
+}) => {
+  const [cliente, setCliente] = useState(() => llamadaAEditar?.cliente ?? '');
+  const [telefono, setTelefono] = useState(() => llamadaAEditar?.telefono ?? '');
+  const [empresa, setEmpresa] = useState(() => llamadaAEditar?.empresa ?? 'MILLENIUM');
+  const [motivo, setMotivo] = useState(() => llamadaAEditar?.motivo ?? '');
+  const [prioridad, setPrioridad] = useState<Prioridad>(
+    () => (llamadaAEditar?.prioridad as Prioridad) ?? 'Media'
+  );
+  const [tecnico, setTecnico] = useState(() => llamadaAEditar?.tecnicoAsignado ?? '');
+  const [enviando, setEnviando] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+
+  const panelRef = useDialogoAccesible(true, onClose);
 
   const esEdicion = Boolean(llamadaAEditar);
   const opcionesTecnicos =
@@ -73,40 +63,54 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
       ? [tecnico, ...TECNICOS_TALLER]
       : TECNICOS_TALLER;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enviando) return;
     if (!cliente.trim() || !motivo.trim()) return;
+
+    setEnviando(true);
+    setErrorEnvio(null);
 
     const tecnicoFinal = tecnico.trim() ? tecnico.trim() : null;
     const telefonoFinal = telefono.trim() || 'Sin teléfono';
     const empresaFinal = empresa.trim() || 'MILLENIUM';
 
-    if (llamadaAEditar && onUpdateLlamada) {
-      onUpdateLlamada({
-        ...llamadaAEditar,
-        cliente: cliente.trim(),
-        telefono: telefonoFinal,
-        empresa: empresaFinal,
-        motivo: motivo.trim(),
-        prioridad,
-        tecnicoAsignado: tecnicoFinal,
-      });
-    } else {
-      const nuevaLlamada: LlamadaTaller = {
-        id: `#LL-${Math.floor(1000 + Math.random() * 9000)}`,
-        cliente: cliente.trim(),
-        telefono: telefonoFinal,
-        empresa: empresaFinal,
-        motivo: motivo.trim(),
-        prioridad,
-        tecnicoAsignado: tecnicoFinal,
-        estado: 'En proceso',
-        fecha: new Date().toLocaleDateString(),
-      };
-      onAddLlamada(nuevaLlamada);
-    }
+    try {
+      if (llamadaAEditar && onUpdateLlamada) {
+        await onUpdateLlamada({
+          ...llamadaAEditar,
+          cliente: cliente.trim(),
+          telefono: telefonoFinal,
+          empresa: empresaFinal,
+          motivo: motivo.trim(),
+          prioridad,
+          tecnicoAsignado: tecnicoFinal,
+        });
+      } else {
+        const nuevaLlamada: LlamadaTaller = {
+          id: generarId('LL'),
+          cliente: cliente.trim(),
+          telefono: telefonoFinal,
+          empresa: empresaFinal,
+          motivo: motivo.trim(),
+          prioridad,
+          tecnicoAsignado: tecnicoFinal,
+          estado: 'En proceso',
+          fecha: new Date().toLocaleDateString(),
+        };
+        await onAddLlamada(nuevaLlamada);
+      }
 
-    onClose();
+      onClose();
+    } catch (err) {
+      setErrorEnvio(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la llamada. Inténtalo de nuevo.'
+      );
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -116,7 +120,10 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
       aria-labelledby="modal-llamada-titulo"
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 backdrop-blur-md sm:items-center sm:p-4 dark:bg-slate-950/80"
     >
-      <div className="glass animate-fade-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6">
+      <div
+        ref={panelRef}
+        className="glass animate-fade-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6"
+      >
         <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -150,7 +157,6 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
                 value={cliente}
                 onChange={(e) => setCliente(e.target.value)}
                 placeholder="Ej. Ana López"
-                autoFocus
                 required
                 className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
@@ -233,6 +239,15 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
             />
           </div>
 
+          {errorEnvio && (
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-200"
+            >
+              {errorEnvio}
+            </p>
+          )}
+
           <div className="mt-5 flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end sm:gap-3">
             <button
               type="button"
@@ -243,9 +258,15 @@ export const ModalNuevaLlamada: React.FC<ModalNuevaLlamadaProps> = ({
             </button>
             <button
               type="submit"
-              className="btn-primary w-full cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition sm:w-auto sm:py-2"
+              disabled={enviando}
+              className="btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition sm:w-auto sm:py-2"
             >
-              {esEdicion ? 'Guardar Cambios' : 'Guardar Llamada'}
+              {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
+              {enviando
+                ? 'Guardando...'
+                : esEdicion
+                  ? 'Guardar Cambios'
+                  : 'Guardar Llamada'}
             </button>
           </div>
         </form>

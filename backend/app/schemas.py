@@ -74,3 +74,35 @@ class LlamadaOut(LlamadaBase):
 
     id: str
     ultima_edicion: RegistroEdicionOut | None = None
+
+
+class PedidoBase(BaseModel):
+    cliente: str
+    telefono: str = "Sin teléfono"
+    categoria: str = "Otro"
+    articulo: str
+    cantidad: int = 1
+    estado: str = "Pendiente"
+    fecha: str
+
+
+class PedidoCreate(PedidoBase):
+    id: str
+
+
+class PedidoUpdate(BaseModel):
+    cliente: str | None = None
+    telefono: str | None = None
+    categoria: str | None = None
+    articulo: str | None = None
+    cantidad: int | None = None
+    estado: str | None = None
+    fecha: str | None = None
+    editado_por: str | None = None
+
+
+class PedidoOut(PedidoBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    ultima_edicion: RegistroEdicionOut | None = None

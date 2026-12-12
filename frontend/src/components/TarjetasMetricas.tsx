@@ -3,9 +3,36 @@ import type { EntradaTaller } from '../type/control-it';
 
 interface TarjetasMetricasProps {
   entradas: EntradaTaller[];
+  cargando?: boolean;
 }
 
-export function TarjetasMetricas({ entradas }: TarjetasMetricasProps) {
+export function TarjetasMetricas({ entradas, cargando = false }: TarjetasMetricasProps) {
+  if (cargando) {
+    return (
+      <section
+        aria-label="Métricas del taller"
+        aria-busy="true"
+        className="mb-5 grid grid-cols-2 gap-2.5 sm:mb-6 sm:gap-4 lg:grid-cols-4"
+      >
+        {Array.from({ length: 4 }).map((_, indice) => (
+          <div
+            key={indice}
+            className="glass relative overflow-hidden rounded-2xl p-3.5 sm:p-4"
+          >
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="skeleton h-2.5 w-20 max-w-full rounded-full" />
+                <div className="skeleton h-7 w-12 rounded-lg" />
+              </div>
+              <div className="skeleton h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11" />
+            </div>
+            <div className="skeleton mt-3 h-1 w-10 rounded-full" />
+          </div>
+        ))}
+      </section>
+    );
+  }
+
   const total = entradas.length;
   const enProceso = entradas.filter((item) => item.estado === 'En proceso').length;
   const finalizadas = entradas.filter((item) => item.estado === 'Finalizada').length;

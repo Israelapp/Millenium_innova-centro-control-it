@@ -1,42 +1,70 @@
-import { useState } from 'react';
-import { AlertCircle, Laptop, PhoneCall } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { AlertCircle, Laptop, PhoneCall, ShoppingCart } from 'lucide-react';
 import { CarruselLateral } from './components/CarruselLateral';
 import { CabeceraApp } from './components/CabeceraApp';
 import { ModalNuevaEntrada, type EntradaConEdicion } from './components/ModalNuevaEntrada';
 import { ModalNuevaLlamada } from './components/ModalNuevaLlamada';
+import { ModalNuevoPedido } from './components/ModalNuevoPedido';
 import { BarraFiltros } from './components/BarraFiltros';
+import { BarraFiltrosPedidos } from './components/BarraFiltrosPedidos';
 import { TarjetasMetricas } from './components/TarjetasMetricas';
+import { TarjetasMetricasPedidos } from './components/TarjetasMetricasPedidos';
 import { ListadoRegistros } from './components/ListadoRegistros';
+import { ListadoPedidos } from './components/ListadoPedidos';
+import {
+  Notificaciones,
+  type Notificacion,
+  type TipoNotificacion,
+} from './components/Notificaciones';
 import { useEntradasTaller } from './hook/useEntradaTaller';
 import { useLlamadasTaller, type LlamadaTaller } from './hook/useLLamada';
+import { usePedidosTaller, siguienteEstadoPedido } from './hook/usePedidosTaller';
 import { useFiltrosTaller } from './hook/useFiltrosTaller';
+import { useFiltrosPedidos } from './hook/useFiltrosPedidos';
 import { useTema } from './hook/useTema';
 import { exportarWord, exportarPDF } from './utils/exportarDatos';
+import type { EntradaTaller, PedidoTaller } from './type/control-it';
 import './App.css';
 
-type VistaActiva = 'taller' | 'llamadas';
+type VistaActiva = 'taller' | 'llamadas' | 'pedidos';
+
+function describirError(err: unknown) {
+  return err instanceof Error ? err.message : 'Error inesperado';
+}
 
 function App() {
   const {
     entradas,
     cargando: cargandoEntradas,
     error: errorEntradas,
+    cargarEntradas,
     agregarEntrada,
     editarEntrada,
     alternarEstado,
     eliminarEntrada,
-    restaurarDatosEjemplo,
   } = useEntradasTaller();
 
   const {
     llamadas,
     cargando: cargandoLlamadas,
     error: errorLlamadas,
+    cargarLlamadas,
     agregarLlamada,
     editarLlamada,
     alternarEstadoLlamada,
     eliminarLlamada,
   } = useLlamadasTaller();
+
+  const {
+    pedidos,
+    cargando: cargandoPedidos,
+    error: errorPedidos,
+    cargarPedidos,
+    agregarPedido,
+    editarPedido,
+    alternarEstadoPedido,
+    eliminarPedido,
+  } = usePedidosTaller();
 
   const { tema, setTema } = useTema();
 
@@ -45,8 +73,26 @@ function App() {
   const [entradaEnEdicion, setEntradaEnEdicion] = useState<EntradaConEdicion | null>(null);
   const [modalLlamadaAbierto, setModalLlamadaAbierto] = useState(false);
   const [llamadaEnEdicion, setLlamadaEnEdicion] = useState<LlamadaTaller | null>(null);
+  const [modalPedidoAbierto, setModalPedidoAbierto] = useState(false);
+  const [pedidoEnEdicion, setPedidoEnEdicion] = useState<PedidoTaller | null>(null);
+
+  const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
+  const idNotificacion = useRef(0);
+
+  const notificar = useCallback(
+    (tipo: TipoNotificacion, mensaje: string, detalle?: string) => {
+      const id = ++idNotificacion.current;
+      setNotificaciones((prev) => [...prev.slice(-2), { id, tipo, mensaje, detalle }]);
+    },
+    []
+  );
+
+  const cerrarNotificacion = useCallback((id: number) => {
+    setNotificaciones((prev) => prev.filter((notificacion) => notificacion.id !== id));
+  }, []);
 
   const esVistaLlamadas = vistaActiva === 'llamadas';
+  const esVistaPedidos = vistaActiva === 'pedidos';
 
   const {
     filtroActual,
@@ -62,8 +108,35 @@ function App() {
     entradasFiltradas,
     llamadasFiltradas,
     elementosMetricas,
-    totalFiltrados,
+    totalFiltrados: totalFiltradosVista,
   } = useFiltrosTaller({ vistaActiva, entradas, llamadas });
+
+  const {
+    filtroEstado,
+    setFiltroEstado,
+    filtroCategoria,
+    setFiltroCategoria,
+    terminoBusqueda: terminoBusquedaPedidos,
+    setTerminoBusqueda: setTerminoBusquedaPedidos,
+    limpiarFiltros: limpiarFiltrosPedidos,
+    hayFiltrosActivos: hayFiltrosActivosPedidos,
+    pedidosFiltrados,
+    totalFiltrados: totalFiltradosPedidos,
+  } = useFiltrosPedidos(pedidos);
+
+  const totalFiltrados = esVistaPedidos ? totalFiltradosPedidos : totalFiltradosVista;
+
+  const cargandoVista = esVistaPedidos
+    ? cargandoPedidos
+    : esVistaLlamadas
+      ? cargandoLlamadas
+      : cargandoEntradas;
+  const totalVista = esVistaPedidos
+    ? pedidos.length
+    : esVistaLlamadas
+      ? llamadas.length
+      : entradas.length;
+  const mostrandoEsqueletos = cargandoVista && totalVista === 0;
 
   const abrirNuevaEntrada = () => {
     setEntradaEnEdicion(null);
@@ -75,8 +148,32 @@ function App() {
     setModalEntradaAbierto(true);
   };
 
-  const manejarActualizarEntrada = (actualizada: EntradaConEdicion) => {
-    void editarEntrada(actualizada.id, actualizada);
+  const manejarAgregarEntrada = async (nueva: EntradaTaller) => {
+    await agregarEntrada(nueva);
+    notificar('exito', 'Entrada registrada', `${nueva.cliente} · ${nueva.id}`);
+  };
+
+  const manejarActualizarEntrada = async (actualizada: EntradaConEdicion) => {
+    await editarEntrada(actualizada.id, actualizada);
+    notificar('exito', 'Entrada actualizada', `${actualizada.cliente} · ${actualizada.id}`);
+  };
+
+  const manejarEliminarEntrada = async (id: string) => {
+    try {
+      await eliminarEntrada(id);
+      notificar('exito', 'Entrada eliminada', id);
+    } catch (err) {
+      notificar('error', 'No se pudo eliminar la entrada', describirError(err));
+    }
+  };
+
+  const manejarAlternarEstadoEntrada = async (id: string) => {
+    try {
+      await alternarEstado(id);
+      notificar('info', 'Estado actualizado', id);
+    } catch (err) {
+      notificar('error', 'No se pudo cambiar el estado', describirError(err));
+    }
   };
 
   const abrirNuevaLlamada = () => {
@@ -89,19 +186,132 @@ function App() {
     setModalLlamadaAbierto(true);
   };
 
-  const manejarActualizarLlamada = (actualizada: LlamadaTaller) => {
-    void editarLlamada(actualizada.id, actualizada);
+  const manejarAgregarLlamada = async (nueva: LlamadaTaller) => {
+    await agregarLlamada(nueva);
+    notificar('exito', 'Llamada registrada', `${nueva.cliente} · ${nueva.id}`);
   };
 
-  const manejarExportarWord = () =>
-    esVistaLlamadas
-      ? void exportarWord(llamadasFiltradas, 'Llamadas', 'llamadas-taller')
-      : void exportarWord(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
+  const manejarActualizarLlamada = async (actualizada: LlamadaTaller) => {
+    await editarLlamada(actualizada.id, actualizada);
+    notificar('exito', 'Llamada actualizada', `${actualizada.cliente} · ${actualizada.id}`);
+  };
 
-  const manejarExportarPDF = () =>
-    esVistaLlamadas
-      ? void exportarPDF(llamadasFiltradas, 'Llamadas', 'llamadas-taller')
-      : void exportarPDF(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
+  const manejarEliminarLlamada = async (id: string) => {
+    try {
+      await eliminarLlamada(id);
+      notificar('exito', 'Llamada eliminada', id);
+    } catch (err) {
+      notificar('error', 'No se pudo eliminar la llamada', describirError(err));
+    }
+  };
+
+  const manejarAlternarEstadoLlamada = async (id: string) => {
+    try {
+      await alternarEstadoLlamada(id);
+      notificar('info', 'Estado actualizado', id);
+    } catch (err) {
+      notificar('error', 'No se pudo cambiar el estado', describirError(err));
+    }
+  };
+
+  const abrirNuevoPedido = () => {
+    setPedidoEnEdicion(null);
+    setModalPedidoAbierto(true);
+  };
+
+  const abrirEditarPedido = (pedido: PedidoTaller) => {
+    setPedidoEnEdicion(pedido);
+    setModalPedidoAbierto(true);
+  };
+
+  const manejarAgregarPedido = async (nuevo: PedidoTaller) => {
+    await agregarPedido(nuevo);
+    notificar('exito', 'Pedido registrado', `${nuevo.articulo} · ${nuevo.id}`);
+  };
+
+  const manejarActualizarPedido = async (actualizado: PedidoTaller) => {
+    await editarPedido(actualizado.id, {
+      cliente: actualizado.cliente,
+      telefono: actualizado.telefono,
+      categoria: actualizado.categoria,
+      articulo: actualizado.articulo,
+      cantidad: actualizado.cantidad,
+      estado: actualizado.estado,
+      editadoPor: actualizado.ultimaEdicion?.tecnico,
+    });
+    notificar('exito', 'Pedido actualizado', `${actualizado.articulo} · ${actualizado.id}`);
+  };
+
+  const manejarEliminarPedido = async (id: string) => {
+    try {
+      await eliminarPedido(id);
+      notificar('exito', 'Pedido eliminado', id);
+    } catch (err) {
+      notificar('error', 'No se pudo eliminar el pedido', describirError(err));
+    }
+  };
+
+  const manejarAlternarEstadoPedido = async (id: string) => {
+    const actual = pedidos.find((item) => item.id === id);
+
+    const ETIQUETA_ESTADO_PEDIDO: Record<string, string> = {
+      Pendiente: 'Pedido marcado como pendiente',
+      Pedido: 'Pedido realizado al proveedor',
+      Recibido: 'Pedido recibido en tienda',
+      Entregado: 'Pedido entregado al cliente',
+    };
+
+    try {
+      await alternarEstadoPedido(id);
+      const nuevoEstado = actual ? siguienteEstadoPedido(actual.estado) : null;
+      notificar(
+        'info',
+        (nuevoEstado && ETIQUETA_ESTADO_PEDIDO[nuevoEstado]) || 'Estado del pedido actualizado',
+        actual?.articulo ?? id
+      );
+    } catch (err) {
+      notificar('error', 'No se pudo cambiar el estado del pedido', describirError(err));
+    }
+  };
+
+  const manejarRecargarDatos = async () => {
+    try {
+      await Promise.all([cargarEntradas(), cargarLlamadas(), cargarPedidos()]);
+      notificar('exito', 'Datos recargados', 'Registros sincronizados con el servidor');
+    } catch (err) {
+      notificar('error', 'No se pudieron recargar los datos', describirError(err));
+    }
+  };
+
+  const manejarExportarWord = async () => {
+    try {
+      if (esVistaPedidos) {
+        await exportarWord(pedidosFiltrados, 'Pedidos', 'pedidos-taller');
+      } else if (esVistaLlamadas) {
+        await exportarWord(llamadasFiltradas, 'Llamadas', 'llamadas-taller');
+      } else {
+        await exportarWord(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
+      }
+      notificar('info', 'Documento Word generado', 'Revisa tus descargas');
+    } catch (err) {
+      notificar('error', 'No se pudo exportar a Word', describirError(err));
+    }
+  };
+
+  const manejarExportarPDF = async () => {
+    try {
+      if (esVistaPedidos) {
+        await exportarPDF(pedidosFiltrados, 'Pedidos', 'pedidos-taller');
+      } else if (esVistaLlamadas) {
+        await exportarPDF(llamadasFiltradas, 'Llamadas', 'llamadas-taller');
+      } else {
+        await exportarPDF(entradasFiltradas, 'Entradas de Taller', 'entradas-taller');
+      }
+      notificar('info', 'Documento PDF generado', 'Revisa tus descargas');
+    } catch (err) {
+      notificar('error', 'No se pudo exportar a PDF', describirError(err));
+    }
+  };
 
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden bg-app text-ink">
@@ -118,7 +328,7 @@ function App() {
         aria-hidden="true"
         className="watermark pointer-events-none fixed inset-0 z-0 select-none"
         style={{
-          backgroundImage: "url('/Milleium.png')",
+          backgroundImage: "url('/Milleium.webp')",
           backgroundRepeat: 'repeat',
           backgroundSize: '210px 210px',
           backgroundPosition: '0 0',
@@ -132,54 +342,62 @@ function App() {
       <div className="relative z-10 px-3 pb-8 pt-24 sm:pl-44 sm:pr-6 sm:pt-6 lg:pr-8">
         <div className="mx-auto max-w-6xl animate-fade-up">
           <CabeceraApp
-            esVistaLlamadas={esVistaLlamadas}
             totalFiltrados={totalFiltrados}
             tema={tema}
             onCambiarTema={setTema}
             onExportarWord={manejarExportarWord}
             onExportarPDF={manejarExportarPDF}
-            onRestaurarDatos={restaurarDatosEjemplo}
+            onRecargarDatos={manejarRecargarDatos}
             onAbrirNuevaLlamada={abrirNuevaLlamada}
             onAbrirNuevaEntrada={abrirNuevaEntrada}
+            onAbrirNuevoPedido={abrirNuevoPedido}
           />
 
-          {(errorEntradas || errorLlamadas) && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 backdrop-blur dark:text-rose-200">
+          {(errorEntradas || errorLlamadas || errorPedidos) && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 backdrop-blur dark:text-rose-200"
+            >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{errorEntradas ?? errorLlamadas}</span>
+              <span>{errorEntradas ?? errorLlamadas ?? errorPedidos}</span>
             </div>
           )}
 
-          {(cargandoEntradas || cargandoLlamadas) && (
-            <div className="glass-soft mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-ink-muted">
+          {cargandoVista && totalVista > 0 && (
+            <div
+              aria-live="polite"
+              className="glass-soft mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-ink-muted"
+            >
               <span className="h-2 w-2 animate-pulse-dot rounded-full bg-sky-500 dark:bg-sky-400" />
-              Sincronizando datos con el servidor...
+              Actualizando datos con el servidor...
             </div>
           )}
 
           {/* Navegación segmentada */}
           <nav
             aria-label="Vistas del panel"
-            className="glass-soft mb-5 grid w-full grid-cols-2 gap-1.5 rounded-2xl p-1.5 sm:mb-6 sm:inline-flex sm:w-fit"
+            className="glass-soft mb-5 grid w-full grid-cols-3 gap-1.5 rounded-2xl p-1.5 sm:mb-6 sm:inline-flex sm:w-fit"
           >
             <button
               type="button"
               onClick={() => setVistaActiva('taller')}
-              aria-current={!esVistaLlamadas ? 'page' : undefined}
-              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 sm:px-4 ${
-                !esVistaLlamadas
+              aria-current={!esVistaLlamadas && !esVistaPedidos ? 'page' : undefined}
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
+                !esVistaLlamadas && !esVistaPedidos
                   ? 'btn-primary text-white'
                   : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
               }`}
             >
               <Laptop className="h-4 w-4 shrink-0" />
-              <span className="min-w-0">
+              <span className="min-w-0 truncate">
                 <span className="sm:hidden">Taller</span>
                 <span className="hidden sm:inline">Entradas de Taller</span>
               </span>
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  !esVistaLlamadas ? 'bg-white/20' : 'bg-[var(--surface-inset)] text-ink-muted'
+                  !esVistaLlamadas && !esVistaPedidos
+                    ? 'bg-white/20'
+                    : 'bg-[var(--surface-inset)] text-ink-muted'
                 }`}
               >
                 {entradas.length}
@@ -190,7 +408,7 @@ function App() {
               type="button"
               onClick={() => setVistaActiva('llamadas')}
               aria-current={esVistaLlamadas ? 'page' : undefined}
-              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 sm:px-4 ${
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
                 esVistaLlamadas
                   ? 'btn-accent text-white'
                   : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
@@ -206,42 +424,98 @@ function App() {
                 {llamadas.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setVistaActiva('pedidos')}
+              aria-current={esVistaPedidos ? 'page' : undefined}
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
+                esVistaPedidos
+                  ? 'btn-success text-white'
+                  : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <ShoppingCart className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate">
+                <span className="sm:hidden">Pedidos</span>
+                <span className="hidden sm:inline">Pedidos de Material</span>
+              </span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  esVistaPedidos ? 'bg-white/20' : 'bg-[var(--surface-inset)] text-ink-muted'
+                }`}
+              >
+                {pedidos.length}
+              </span>
+            </button>
           </nav>
 
-          <TarjetasMetricas entradas={elementosMetricas} />
+          {esVistaPedidos ? (
+            <TarjetasMetricasPedidos pedidos={pedidos} cargando={mostrandoEsqueletos} />
+          ) : (
+            <TarjetasMetricas entradas={elementosMetricas} cargando={mostrandoEsqueletos} />
+          )}
 
           <div className="glass rounded-3xl p-3.5 sm:p-6">
-            <BarraFiltros
-              totalFiltrados={totalFiltrados}
-              terminoBusqueda={terminoBusqueda}
-              onBusquedaChange={setTerminoBusqueda}
-              filtroActual={filtroActual}
-              onFiltroChange={setFiltroActual}
-              filtroTecnico={filtroTecnico}
-              onFiltroTecnicoChange={setFiltroTecnico}
-              filtroPrioridad={filtroPrioridad}
-              onFiltroPrioridadChange={setFiltroPrioridad}
-            />
+            {esVistaPedidos ? (
+              <>
+                <BarraFiltrosPedidos
+                  totalFiltrados={totalFiltradosPedidos}
+                  terminoBusqueda={terminoBusquedaPedidos}
+                  onBusquedaChange={setTerminoBusquedaPedidos}
+                  filtroEstado={filtroEstado}
+                  onFiltroEstadoChange={setFiltroEstado}
+                  filtroCategoria={filtroCategoria}
+                  onFiltroCategoriaChange={setFiltroCategoria}
+                />
 
-            <ListadoRegistros
-              esVistaLlamadas={esVistaLlamadas}
-              terminoBusqueda={terminoBusqueda}
-              hayFiltrosActivos={hayFiltrosActivos}
-              onLimpiarFiltros={limpiarFiltros}
-              entradasFiltradas={entradasFiltradas}
-              llamadasFiltradas={llamadasFiltradas}
-              onAlternarEstadoEntrada={alternarEstado}
-              onEditarEntrada={abrirEditarEntrada}
-              onEliminarEntrada={eliminarEntrada}
-              onAlternarEstadoLlamada={alternarEstadoLlamada}
-              onEditarLlamada={abrirEditarLlamada}
-              onEliminarLlamada={eliminarLlamada}
-            />
+                <ListadoPedidos
+                  pedidosFiltrados={pedidosFiltrados}
+                  terminoBusqueda={terminoBusquedaPedidos}
+                  hayFiltrosActivos={hayFiltrosActivosPedidos}
+                  onLimpiarFiltros={limpiarFiltrosPedidos}
+                  cargando={mostrandoEsqueletos}
+                  onAlternarEstado={manejarAlternarEstadoPedido}
+                  onEditar={abrirEditarPedido}
+                  onEliminar={manejarEliminarPedido}
+                />
+              </>
+            ) : (
+              <>
+                <BarraFiltros
+                  totalFiltrados={totalFiltradosVista}
+                  terminoBusqueda={terminoBusqueda}
+                  onBusquedaChange={setTerminoBusqueda}
+                  filtroActual={filtroActual}
+                  onFiltroChange={setFiltroActual}
+                  filtroTecnico={filtroTecnico}
+                  onFiltroTecnicoChange={setFiltroTecnico}
+                  filtroPrioridad={filtroPrioridad}
+                  onFiltroPrioridadChange={setFiltroPrioridad}
+                />
+
+                <ListadoRegistros
+                  esVistaLlamadas={esVistaLlamadas}
+                  terminoBusqueda={terminoBusqueda}
+                  hayFiltrosActivos={hayFiltrosActivos}
+                  onLimpiarFiltros={limpiarFiltros}
+                  entradasFiltradas={entradasFiltradas}
+                  llamadasFiltradas={llamadasFiltradas}
+                  cargando={mostrandoEsqueletos}
+                  onAlternarEstadoEntrada={manejarAlternarEstadoEntrada}
+                  onEditarEntrada={abrirEditarEntrada}
+                  onEliminarEntrada={manejarEliminarEntrada}
+                  onAlternarEstadoLlamada={manejarAlternarEstadoLlamada}
+                  onEditarLlamada={abrirEditarLlamada}
+                  onEliminarLlamada={manejarEliminarLlamada}
+                />
+              </>
+            )}
           </div>
 
           <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-ink-faint">
             <span>
-              © {new Date().getFullYear()} Millenium Innova · DN Soluciones Informáticas
+              © {new Date().getFullYear()} Millenium Innova · DNT Soluciones Informáticas
             </span>
             <span className="hidden items-center gap-1.5 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -251,13 +525,15 @@ function App() {
         </div>
       </div>
 
+      <Notificaciones notificaciones={notificaciones} onCerrar={cerrarNotificacion} />
+
       <ModalNuevaEntrada
         isOpen={modalEntradaAbierto}
         onClose={() => {
           setModalEntradaAbierto(false);
           setEntradaEnEdicion(null);
         }}
-        onAddEntrada={agregarEntrada}
+        onAddEntrada={manejarAgregarEntrada}
         onUpdateEntrada={manejarActualizarEntrada}
         entradaAEditar={entradaEnEdicion}
       />
@@ -268,9 +544,20 @@ function App() {
           setModalLlamadaAbierto(false);
           setLlamadaEnEdicion(null);
         }}
-        onAddLlamada={agregarLlamada}
+        onAddLlamada={manejarAgregarLlamada}
         onUpdateLlamada={manejarActualizarLlamada}
         llamadaAEditar={llamadaEnEdicion}
+      />
+
+      <ModalNuevoPedido
+        isOpen={modalPedidoAbierto}
+        onClose={() => {
+          setModalPedidoAbierto(false);
+          setPedidoEnEdicion(null);
+        }}
+        onAddPedido={manejarAgregarPedido}
+        onUpdatePedido={manejarActualizarPedido}
+        pedidoAEditar={pedidoEnEdicion}
       />
     </div>
   );

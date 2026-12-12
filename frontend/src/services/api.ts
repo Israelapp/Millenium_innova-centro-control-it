@@ -1,4 +1,9 @@
-import type { EntradaTaller } from "../type/control-it";
+import type {
+  CategoriaPedido,
+  EntradaTaller,
+  EstadoPedido,
+  PedidoTaller,
+} from "../type/control-it";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL?.replace(/\/+$/, "") ||
@@ -49,6 +54,17 @@ export interface LlamadaTallerUpdatePayload {
   editadoPor?: string | null;
 }
 
+export interface PedidoTallerUpdatePayload {
+  cliente?: string;
+  telefono?: string;
+  categoria?: string;
+  articulo?: string;
+  cantidad?: number;
+  estado?: string;
+  fecha?: string;
+  editadoPor?: string | null;
+}
+
 interface ApiRegistroEdicion {
   tecnico: string;
   fecha: string;
@@ -76,6 +92,18 @@ interface ApiLlamadaTaller {
   motivo: string;
   prioridad: string;
   tecnico_asignado?: string | null;
+  estado: string;
+  fecha: string;
+  ultima_edicion?: ApiRegistroEdicion | null;
+}
+
+interface ApiPedidoTaller {
+  id: string;
+  cliente: string;
+  telefono: string;
+  categoria: string;
+  articulo: string;
+  cantidad: number;
   estado: string;
   fecha: string;
   ultima_edicion?: ApiRegistroEdicion | null;
@@ -186,6 +214,53 @@ function mapLlamadaToApiUpdate(
   return body;
 }
 
+function mapPedidoFromApi(item: ApiPedidoTaller): PedidoTaller {
+  return {
+    id: item.id,
+    cliente: item.cliente,
+    telefono: item.telefono,
+    categoria: item.categoria as CategoriaPedido,
+    articulo: item.articulo,
+    cantidad: item.cantidad,
+    estado: item.estado as EstadoPedido,
+    fecha: item.fecha,
+    ultimaEdicion: item.ultima_edicion
+      ? {
+          tecnico: item.ultima_edicion.tecnico,
+          fecha: item.ultima_edicion.fecha,
+        }
+      : undefined,
+  };
+}
+
+function mapPedidoToApiCreate(item: PedidoTaller): ApiPedidoTaller {
+  return {
+    id: item.id,
+    cliente: item.cliente,
+    telefono: item.telefono,
+    categoria: item.categoria,
+    articulo: item.articulo,
+    cantidad: item.cantidad,
+    estado: item.estado,
+    fecha: item.fecha,
+  };
+}
+
+function mapPedidoToApiUpdate(
+  cambios: PedidoTallerUpdatePayload
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (cambios.cliente !== undefined) body.cliente = cambios.cliente;
+  if (cambios.telefono !== undefined) body.telefono = cambios.telefono;
+  if (cambios.categoria !== undefined) body.categoria = cambios.categoria;
+  if (cambios.articulo !== undefined) body.articulo = cambios.articulo;
+  if (cambios.cantidad !== undefined) body.cantidad = cambios.cantidad;
+  if (cambios.estado !== undefined) body.estado = cambios.estado;
+  if (cambios.fecha !== undefined) body.fecha = cambios.fecha;
+  if (cambios.editadoPor !== undefined) body.editado_por = cambios.editadoPor;
+  return body;
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
@@ -273,6 +348,37 @@ export const llamadasApi = {
   },
   eliminar: (id: string): Promise<void> =>
     requestJson<void>(`/llamadas/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+};
+
+export const pedidosApi = {
+  listar: async (): Promise<PedidoTaller[]> => {
+    const data = await requestJson<ApiPedidoTaller[]>("/pedidos");
+    return data.map(mapPedidoFromApi);
+  },
+  crear: async (payload: PedidoTaller): Promise<PedidoTaller> => {
+    const data = await requestJson<ApiPedidoTaller>("/pedidos", {
+      method: "POST",
+      body: JSON.stringify(mapPedidoToApiCreate(payload)),
+    });
+    return mapPedidoFromApi(data);
+  },
+  actualizar: async (
+    id: string,
+    payload: PedidoTallerUpdatePayload
+  ): Promise<PedidoTaller> => {
+    const data = await requestJson<ApiPedidoTaller>(
+      `/pedidos/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(mapPedidoToApiUpdate(payload)),
+      }
+    );
+    return mapPedidoFromApi(data);
+  },
+  eliminar: (id: string): Promise<void> =>
+    requestJson<void>(`/pedidos/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
 };

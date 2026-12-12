@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Laptop, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Laptop, Loader2, X } from 'lucide-react';
 import type { EntradaTaller, Prioridad } from '../type/control-it';
 import { TECNICOS_TALLER } from '../data/mockData';
+import { useDialogoAccesible } from '../hook/useDialogoAccesible';
+import { generarId } from '../utils/generarId';
 
 export interface RegistroEdicion {
   tecnico: string;
@@ -15,8 +17,8 @@ export type EntradaConEdicion = EntradaTaller & {
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddEntrada: (nueva: EntradaTaller) => void;
-  onUpdateEntrada: (actualizada: EntradaTaller) => void;
+  onAddEntrada: (nueva: EntradaTaller) => void | Promise<unknown>;
+  onUpdateEntrada: (actualizada: EntradaTaller) => void | Promise<unknown>;
   entradaAEditar?: EntradaTaller | null;
 }
 
@@ -29,63 +31,57 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
   onUpdateEntrada,
   entradaAEditar = null,
 }) => {
-  const [cliente, setCliente] = useState<string>('');
-  const [dispositivo, setDispositivo] = useState<string>('');
-  const [diagnostico, setDiagnostico] = useState<string>('');
-  const [mantenimiento, setMantenimiento] = useState<string>('');
-  const [empresa, setEmpresa] = useState<string>('MILLENIUM');
-  const [prioridad, setPrioridad] = useState<Prioridad>('Media');
-  const [tecnico, setTecnico] = useState<string>('');
-  const [editadoPor, setEditadoPor] = useState<string>('');
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (entradaAEditar) {
-      const entradaConTraza = entradaAEditar as EntradaConEdicion;
-      setCliente(entradaAEditar.cliente);
-      setDispositivo(entradaAEditar.dispositivo);
-      setDiagnostico(entradaAEditar.diagnostico ?? '');
-      setMantenimiento(entradaAEditar.mantenimiento ?? '');
-      setEmpresa(entradaAEditar.para);
-      setPrioridad(entradaAEditar.prioridad);
-      setTecnico(entradaAEditar.tecnicoAsignado ?? '');
-      setEditadoPor(
-        entradaConTraza.ultimaEdicion?.tecnico ??
-          entradaAEditar.tecnicoAsignado ??
-          TECNICOS_TALLER[0] ??
-          ''
-      );
-    } else {
-      setCliente('');
-      setDispositivo('');
-      setDiagnostico('');
-      setMantenimiento('');
-      setEmpresa('MILLENIUM');
-      setPrioridad('Media');
-      setTecnico('');
-      setEditadoPor('');
-    }
-  }, [isOpen, entradaAEditar]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const alPulsarTecla = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', alPulsarTecla);
-
-    return () => {
-      document.body.style.overflow = overflowPrevio;
-      window.removeEventListener('keydown', alPulsarTecla);
-    };
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
+
+  return (
+    <ContenidoEntrada
+      key={entradaAEditar?.id ?? 'nueva'}
+      onClose={onClose}
+      onAddEntrada={onAddEntrada}
+      onUpdateEntrada={onUpdateEntrada}
+      entradaAEditar={entradaAEditar}
+    />
+  );
+};
+
+type ContenidoEntradaProps = Omit<ModalProps, 'isOpen'>;
+
+const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
+  onClose,
+  onAddEntrada,
+  onUpdateEntrada,
+  entradaAEditar = null,
+}) => {
+  const [cliente, setCliente] = useState<string>(() => entradaAEditar?.cliente ?? '');
+  const [dispositivo, setDispositivo] = useState<string>(
+    () => entradaAEditar?.dispositivo ?? ''
+  );
+  const [diagnostico, setDiagnostico] = useState<string>(
+    () => entradaAEditar?.diagnostico ?? ''
+  );
+  const [mantenimiento, setMantenimiento] = useState<string>(
+    () => entradaAEditar?.mantenimiento ?? ''
+  );
+  const [empresa, setEmpresa] = useState<string>(() => entradaAEditar?.para ?? 'MILLENIUM');
+  const [prioridad, setPrioridad] = useState<Prioridad>(
+    () => entradaAEditar?.prioridad ?? 'Media'
+  );
+  const [tecnico, setTecnico] = useState<string>(
+    () => entradaAEditar?.tecnicoAsignado ?? ''
+  );
+  const [editadoPor, setEditadoPor] = useState<string>(() => {
+    const entradaConTraza = entradaAEditar as EntradaConEdicion | null;
+    return (
+      entradaConTraza?.ultimaEdicion?.tecnico ??
+      entradaAEditar?.tecnicoAsignado ??
+      TECNICOS_TALLER[0] ??
+      ''
+    );
+  });
+  const [enviando, setEnviando] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+
+  const panelRef = useDialogoAccesible(true, onClose);
 
   const esEdicion = Boolean(entradaAEditar);
   const entradaEditando = entradaAEditar as EntradaConEdicion | null;
@@ -96,51 +92,65 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
       ? [tecnico, ...TECNICOS_TALLER]
       : TECNICOS_TALLER;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enviando) return;
     if (!cliente.trim() || !dispositivo.trim()) return;
+
+    setEnviando(true);
+    setErrorEnvio(null);
 
     const tecnicoFinal = tecnico.trim() ? tecnico.trim() : null;
     const diagnosticoFinal = diagnostico.trim() || undefined;
     const mantenimientoFinal = mantenimiento.trim() || undefined;
 
-    if (entradaAEditar) {
-      const responsableEdicion =
-        editadoPor.trim() || tecnicoFinal || TECNICOS_TALLER[0] || 'Soporte IT';
+    try {
+      if (entradaAEditar) {
+        const responsableEdicion =
+          editadoPor.trim() || tecnicoFinal || TECNICOS_TALLER[0] || 'Soporte IT';
 
-      const actualizada: EntradaConEdicion = {
-        ...entradaAEditar,
-        cliente: cliente.trim(),
-        dispositivo: dispositivo.trim(),
-        diagnostico: diagnosticoFinal,
-        mantenimiento: mantenimientoFinal,
-        para: empresa.trim() || 'MILLENIUM',
-        prioridad,
-        tecnicoAsignado: tecnicoFinal,
-        ultimaEdicion: {
-          tecnico: responsableEdicion,
-          fecha: new Date().toLocaleString(),
-        },
-      };
+        const actualizada: EntradaConEdicion = {
+          ...entradaAEditar,
+          cliente: cliente.trim(),
+          dispositivo: dispositivo.trim(),
+          diagnostico: diagnosticoFinal,
+          mantenimiento: mantenimientoFinal,
+          para: empresa.trim() || 'MILLENIUM',
+          prioridad,
+          tecnicoAsignado: tecnicoFinal,
+          ultimaEdicion: {
+            tecnico: responsableEdicion,
+            fecha: new Date().toLocaleString(),
+          },
+        };
 
-      onUpdateEntrada(actualizada);
-    } else {
-      const nuevaEntrada: EntradaTaller = {
-        id: `#${Math.floor(100000 + Math.random() * 900000)}`,
-        para: empresa.trim() || 'MILLENIUM',
-        fechaAlta: new Date().toLocaleDateString(),
-        cliente: cliente.trim(),
-        prioridad,
-        dispositivo: dispositivo.trim(),
-        diagnostico: diagnosticoFinal,
-        mantenimiento: mantenimientoFinal,
-        tecnicoAsignado: tecnicoFinal,
-        estado: 'En proceso',
-      };
-      onAddEntrada(nuevaEntrada);
+        await onUpdateEntrada(actualizada);
+      } else {
+        const nuevaEntrada: EntradaTaller = {
+          id: generarId('ENT'),
+          para: empresa.trim() || 'MILLENIUM',
+          fechaAlta: new Date().toLocaleDateString(),
+          cliente: cliente.trim(),
+          prioridad,
+          dispositivo: dispositivo.trim(),
+          diagnostico: diagnosticoFinal,
+          mantenimiento: mantenimientoFinal,
+          tecnicoAsignado: tecnicoFinal,
+          estado: 'En proceso',
+        };
+        await onAddEntrada(nuevaEntrada);
+      }
+
+      onClose();
+    } catch (err) {
+      setErrorEnvio(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la entrada. Inténtalo de nuevo.'
+      );
+    } finally {
+      setEnviando(false);
     }
-
-    onClose();
   };
 
   return (
@@ -150,7 +160,10 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
       aria-labelledby="modal-entrada-titulo"
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 backdrop-blur-md sm:items-center sm:p-4 dark:bg-slate-950/80"
     >
-      <div className="glass animate-fade-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6">
+      <div
+        ref={panelRef}
+        className="glass animate-fade-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-2xl sm:rounded-3xl sm:p-6 sm:pb-6"
+      >
         <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -183,7 +196,6 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
                 value={cliente}
                 onChange={(e) => setCliente(e.target.value)}
                 placeholder="Ej. María García"
-                autoFocus
                 required
                 className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
@@ -310,6 +322,15 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
             </p>
           )}
 
+          {errorEnvio && (
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-200"
+            >
+              {errorEnvio}
+            </p>
+          )}
+
           <div className="mt-5 flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end sm:gap-3">
             <button
               type="button"
@@ -320,9 +341,15 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
             </button>
             <button
               type="submit"
-              className="btn-primary w-full cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition sm:w-auto sm:py-2"
+              disabled={enviando}
+              className="btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition sm:w-auto sm:py-2"
             >
-              {esEdicion ? 'Guardar Cambios' : 'Guardar Entrada'}
+              {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
+              {enviando
+                ? 'Guardando...'
+                : esEdicion
+                  ? 'Guardar Cambios'
+                  : 'Guardar Entrada'}
             </button>
           </div>
         </form>

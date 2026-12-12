@@ -2,9 +2,10 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import Base, engine
-from .routers import entradas, llamadas
+from .database import Base, crear_copia_seguridad, engine
+from .routers import entradas, llamadas, pedidos
 
+crear_copia_seguridad()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Centro de Control y Gestión IT API", version="1.0.0")
@@ -25,6 +26,7 @@ app.add_middleware(
 
 app.include_router(entradas.router, prefix="/api")
 app.include_router(llamadas.router, prefix="/api")
+app.include_router(pedidos.router, prefix="/api")
 
 
 @app.get("/api/health")

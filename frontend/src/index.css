@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   Tokens de diseño · paleta corporativa Millenium + DN
+   Tokens de diseño · paleta corporativa Millenium + DNT
    ============================================================ */
 :root {
   color-scheme: light;
@@ -58,6 +58,8 @@
   --title-gradient: linear-gradient(100deg, #0b1220 0%, #075985 42%, #3730a3 72%, #6b21a8 100%);
   --scroll-thumb: rgba(100, 116, 139, 0.32);
   --scroll-thumb-hover: rgba(71, 85, 105, 0.5);
+  --skeleton-base: rgba(15, 23, 42, 0.07);
+  --skeleton-shine: rgba(255, 255, 255, 0.6);
 }
 
 .dark {
@@ -110,6 +112,8 @@
   --title-gradient: linear-gradient(100deg, #f0f9ff 0%, #7dd3fc 35%, #a5b4fc 65%, #f0abfc 100%);
   --scroll-thumb: rgba(148, 163, 184, 0.3);
   --scroll-thumb-hover: rgba(148, 163, 184, 0.5);
+  --skeleton-base: rgba(148, 163, 184, 0.12);
+  --skeleton-shine: rgba(255, 255, 255, 0.08);
 }
 
 html {
@@ -247,6 +251,17 @@ body {
     filter: brightness(1.07);
   }
 
+  .btn-success {
+    background-image: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #0e7490 100%);
+    box-shadow:
+      0 10px 30px -12px rgba(16, 185, 129, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+
+  .btn-success:hover {
+    filter: brightness(1.07);
+  }
+
   .action-btn {
     display: inline-flex;
     align-items: center;
@@ -293,6 +308,22 @@ body {
   .icon-btn:hover {
     background: var(--surface-inset);
     color: var(--ink);
+  }
+
+  .btn-primary:active:not(:disabled),
+  .btn-accent:active:not(:disabled),
+  .btn-success:active:not(:disabled),
+  .action-btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn-primary:disabled,
+  .btn-accent:disabled,
+  .btn-success:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    filter: saturate(0.7);
   }
 
   .chip {
@@ -426,6 +457,50 @@ body {
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
+/* Esqueletos de carga */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base);
+  border-radius: 0.5rem;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-shine) 50%,
+    transparent 100%
+  );
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Notificaciones */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (max-width: 640px) {
   .animate-fade-up {
     animation-duration: 0.4s;
@@ -446,7 +521,9 @@ body {
   .animate-drift,
   .animate-drift-slow,
   .animate-pulse-dot,
-  .animate-fade-up {
+  .animate-fade-up,
+  .animate-toast-in,
+  .skeleton::after {
     animation: none;
   }
 }

@@ -33,12 +33,9 @@ function aplicarTema(resuelto: TemaResuelto) {
 
 export function useTema() {
   const [tema, setTemaState] = useState<Tema>(leerTemaGuardado);
-  const [resuelto, setResuelto] = useState<TemaResuelto>(() => resolverTema(leerTemaGuardado()));
 
   useEffect(() => {
-    const siguiente = resolverTema(tema);
-    setResuelto(siguiente);
-    aplicarTema(siguiente);
+    aplicarTema(resolverTema(tema));
   }, [tema]);
 
   useEffect(() => {
@@ -46,9 +43,7 @@ export function useTema() {
 
     const consulta = window.matchMedia('(prefers-color-scheme: dark)');
     const alCambiar = () => {
-      const siguiente: TemaResuelto = consulta.matches ? 'oscuro' : 'claro';
-      setResuelto(siguiente);
-      aplicarTema(siguiente);
+      aplicarTema(consulta.matches ? 'oscuro' : 'claro');
     };
 
     consulta.addEventListener('change', alCambiar);
@@ -75,5 +70,5 @@ export function useTema() {
     setTemaState(nuevo);
   }, []);
 
-  return { tema, resuelto, setTema };
+  return { tema, setTema };
 }

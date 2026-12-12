@@ -5,6 +5,10 @@ import {
   type LlamadaTallerUpdatePayload,
 } from '../services/api';
 
+function describirError(err: unknown, porDefecto: string) {
+  return err instanceof Error ? err.message : porDefecto;
+}
+
 export type { LlamadaTaller };
 
 export function useLlamadasTaller() {
@@ -19,31 +23,58 @@ export function useLlamadasTaller() {
       const data = await llamadasApi.listar();
       setLlamadas(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar las llamadas');
+      setError(describirError(err, 'Error al cargar las llamadas'));
+      throw err;
     } finally {
       setCargando(false);
     }
   }, []);
 
   useEffect(() => {
-    void cargarLlamadas();
-  }, [cargarLlamadas]);
+    let activo = true;
+
+    llamadasApi
+      .listar()
+      .then((data) => {
+        if (activo) setLlamadas(data);
+      })
+      .catch((err) => {
+        if (activo) setError(describirError(err, 'Error al cargar las llamadas'));
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const agregarLlamada = useCallback(async (nueva: LlamadaTaller) => {
     setError(null);
-    const creada = await llamadasApi.crear(nueva);
-    setLlamadas((prev) => [creada, ...prev]);
-    return creada;
+    try {
+      const creada = await llamadasApi.crear(nueva);
+      setLlamadas((prev) => [creada, ...prev]);
+      return creada;
+    } catch (err) {
+      setError(describirError(err, 'Error al crear la llamada'));
+      throw err;
+    }
   }, []);
 
   const editarLlamada = useCallback(
     async (id: string, cambios: LlamadaTallerUpdatePayload) => {
       setError(null);
-      const actualizada = await llamadasApi.actualizar(id, cambios);
-      setLlamadas((prev) =>
-        prev.map((item) => (item.id === id ? actualizada : item))
-      );
-      return actualizada;
+      try {
+        const actualizada = await llamadasApi.actualizar(id, cambios);
+        setLlamadas((prev) =>
+          prev.map((item) => (item.id === id ? actualizada : item))
+        );
+        return actualizada;
+      } catch (err) {
+        setError(describirError(err, 'Error al actualizar la llamada'));
+        throw err;
+      }
     },
     []
   );
@@ -60,8 +91,13 @@ export function useLlamadasTaller() {
 
   const eliminarLlamada = useCallback(async (id: string) => {
     setError(null);
-    await llamadasApi.eliminar(id);
-    setLlamadas((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await llamadasApi.eliminar(id);
+      setLlamadas((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setError(describirError(err, 'Error al eliminar la llamada'));
+      throw err;
+    }
   }, []);
 
   return {
