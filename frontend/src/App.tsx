@@ -62,7 +62,7 @@ function App() {
     cargarPedidos,
     agregarPedido,
     editarPedido,
-    alternarEstadoPedido,
+    alternarEstadoItem,
     eliminarPedido,
   } = usePedidosTaller();
 
@@ -226,20 +226,28 @@ function App() {
 
   const manejarAgregarPedido = async (nuevo: PedidoTaller) => {
     await agregarPedido(nuevo);
-    notificar('exito', 'Pedido registrado', `${nuevo.articulo} · ${nuevo.id}`);
+    const resumen =
+      nuevo.items.length === 1
+        ? nuevo.items[0].articulo
+        : `${nuevo.items.length} artículos`;
+    notificar('exito', 'Pedido registrado', `${resumen} · ${nuevo.id}`);
   };
 
   const manejarActualizarPedido = async (actualizado: PedidoTaller) => {
     await editarPedido(actualizado.id, {
       cliente: actualizado.cliente,
       telefono: actualizado.telefono,
-      categoria: actualizado.categoria,
-      articulo: actualizado.articulo,
-      cantidad: actualizado.cantidad,
-      estado: actualizado.estado,
+      items: actualizado.items.map(
+        ({ categoria, articulo, cantidad, estado }) => ({
+          categoria,
+          articulo,
+          cantidad,
+          estado,
+        })
+      ),
       editadoPor: actualizado.ultimaEdicion?.tecnico,
     });
-    notificar('exito', 'Pedido actualizado', `${actualizado.articulo} · ${actualizado.id}`);
+    notificar('exito', 'Pedido actualizado', `${actualizado.cliente} · ${actualizado.id}`);
   };
 
   const manejarEliminarPedido = async (id: string) => {
@@ -251,26 +259,34 @@ function App() {
     }
   };
 
-  const manejarAlternarEstadoPedido = async (id: string) => {
-    const actual = pedidos.find((item) => item.id === id);
+  const manejarAlternarEstadoItem = async (pedidoId: string, itemId: number) => {
+    const pedido = pedidos.find((item) => item.id === pedidoId);
+    const articulo = pedido?.items.find((item) => item.id === itemId);
 
     const ETIQUETA_ESTADO_PEDIDO: Record<string, string> = {
-      Pendiente: 'Pedido marcado como pendiente',
-      Pedido: 'Pedido realizado al proveedor',
-      Recibido: 'Pedido recibido en tienda',
-      Entregado: 'Pedido entregado al cliente',
+      Pendiente: 'Artículo marcado como pendiente',
+      Pedido: 'Artículo pedido al proveedor',
+      Recibido: 'Artículo recibido en tienda',
+      Entregado: 'Artículo entregado al cliente',
     };
 
     try {
-      await alternarEstadoPedido(id);
-      const nuevoEstado = actual ? siguienteEstadoPedido(actual.estado) : null;
+      await alternarEstadoItem(pedidoId, itemId);
+      const nuevoEstado = articulo
+        ? siguienteEstadoPedido(articulo.estado)
+        : null;
       notificar(
         'info',
-        (nuevoEstado && ETIQUETA_ESTADO_PEDIDO[nuevoEstado]) || 'Estado del pedido actualizado',
-        actual?.articulo ?? id
+        (nuevoEstado && ETIQUETA_ESTADO_PEDIDO[nuevoEstado]) ||
+          'Estado del artículo actualizado',
+        articulo?.articulo ?? pedidoId
       );
     } catch (err) {
-      notificar('error', 'No se pudo cambiar el estado del pedido', describirError(err));
+      notificar(
+        'error',
+        'No se pudo cambiar el estado del artículo',
+        describirError(err)
+      );
     }
   };
 
@@ -475,7 +491,7 @@ function App() {
                   hayFiltrosActivos={hayFiltrosActivosPedidos}
                   onLimpiarFiltros={limpiarFiltrosPedidos}
                   cargando={mostrandoEsqueletos}
-                  onAlternarEstado={manejarAlternarEstadoPedido}
+                  onAlternarEstadoItem={manejarAlternarEstadoItem}
                   onEditar={abrirEditarPedido}
                   onEliminar={manejarEliminarPedido}
                 />

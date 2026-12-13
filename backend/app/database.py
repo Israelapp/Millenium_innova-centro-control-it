@@ -4,7 +4,8 @@ from collections.abc import Generator
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from sqlalchemy import create_engine
+from typing import Any
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 # La base de datos vive siempre junto al backend, sin depender de la carpeta
@@ -66,6 +67,75 @@ def crear_copia_seguridad() -> Path | None:
         return None
 
     return destino
+
+
+def extraer_pedidos_legacy() -> list[dict[str, Any]]:
+    """Extrae los pedidos del esquema antiguo (un artículo por pedido).
+
+    Devuelve las filas para poder reinsertarlas como pedidos con líneas.
+    Si el esquema ya es el nuevo, no hace nada.
+    """
+    inspector = inspect(engine)
+    if "pedidos_taller" not in inspector.get_table_names():
+        return []
+
+    columnas = {columna["name"] for columna in inspector.get_columns("pedidos_taller")}
+    if "articulo" not in columnas:
+        return []
+
+    with engine.begin() as conexion:
+        filas = [
+            dict(fila)
+            for fila in conexion.execute(
+                text(
+                    "SELECT id, cliente, telefono, categoria, articulo, cantidad, "
+                    "estado, fecha, editado_por, editado_en FROM pedidos_taller"
+                )
+            )
+            .mappings()
+            .all()
+        ]
+        conexion.execute(text("DROP TABLE pedidos_taller"))
+
+    return filas
+
+
+def reinsertar_pedidos_legacy(filas: list[dict[str, Any]]) -> None:
+    """Convierte cada pedido antiguo en un pedido con una única línea."""
+    if not filas:
+        return
+
+    with engine.begin() as conexion:
+        for fila in filas:
+            conexion.execute(
+                text(
+                    "INSERT INTO pedidos_taller "
+                    "(id, cliente, telefono, fecha, editado_por, editado_en) "
+                    "VALUES (:id, :cliente, :telefono, :fecha, :editado_por, :editado_en)"
+                ),
+                {
+                    "id": fila["id"],
+                    "cliente": fila["cliente"],
+                    "telefono": fila["telefono"],
+                    "fecha": fila["fecha"],
+                    "editado_por": fila["editado_por"],
+                    "editado_en": fila["editado_en"],
+                },
+            )
+            conexion.execute(
+                text(
+                    "INSERT INTO pedido_items "
+                    "(pedido_id, categoria, articulo, cantidad, estado, orden) "
+                    "VALUES (:pedido_id, :categoria, :articulo, :cantidad, :estado, 0)"
+                ),
+                {
+                    "pedido_id": fila["id"],
+                    "categoria": fila["categoria"],
+                    "articulo": fila["articulo"],
+                    "cantidad": fila["cantidad"] or 1,
+                    "estado": fila["estado"],
+                },
+            )
 
 
 class Base(DeclarativeBase):

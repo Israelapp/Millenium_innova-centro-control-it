@@ -23,7 +23,7 @@ import { BotonConfirmar } from './BotonConfirmar';
 
 interface TarjetaPedidoProps {
   pedido: PedidoTaller;
-  onAlternarEstado: (id: string) => void;
+  onAlternarEstadoItem: (pedidoId: string, itemId: number) => void;
   onEditar: (pedido: PedidoTaller) => void;
   onEliminar: (id: string) => void;
 }
@@ -92,39 +92,37 @@ const ESTILOS_ESTADO: Record<
 
 export function TarjetaPedido({
   pedido,
-  onAlternarEstado,
+  onAlternarEstadoItem,
   onEditar,
   onEliminar,
 }: TarjetaPedidoProps) {
-  const estiloCategoria = ESTILOS_CATEGORIA[pedido.categoria] ?? ESTILOS_CATEGORIA.Otro;
-  const estiloEstado = ESTILOS_ESTADO[pedido.estado] ?? ESTILOS_ESTADO.Pendiente;
-  const IconoCategoria = estiloCategoria.icono;
-  const IconoEstado = estiloEstado.icono;
+  const items = pedido.items ?? [];
+  const estiloCategoria =
+    ESTILOS_CATEGORIA[items[0]?.categoria ?? 'Otro'] ?? ESTILOS_CATEGORIA.Otro;
+  const totalUnidades = items.reduce((total, item) => total + item.cantidad, 0);
+  const entregados = items.filter((item) => item.estado === 'Entregado').length;
 
   return (
     <div
       className={`glass card-hover group relative overflow-hidden rounded-2xl p-3.5 sm:p-5 ${estiloCategoria.borde}`}
     >
-      <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center sm:gap-4">
-        <div className="min-w-0 space-y-2">
+      <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-start sm:gap-4">
+        <div className="min-w-0 flex-1 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 ring-1 ring-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20">
               {pedido.id}
             </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${estiloCategoria.badge}`}
-            >
-              <IconoCategoria className="h-3 w-3" />
-              {pedido.categoria}
+            <span className="chip text-[11px] font-semibold">
+              {items.length} {items.length === 1 ? 'artículo' : 'artículos'}
             </span>
+            <span className="chip font-mono text-[11px]">{totalUnidades} uds.</span>
+            {items.length > 1 && (
+              <span className="chip text-[11px]">
+                {entregados}/{items.length} entregados
+              </span>
+            )}
             <span className="text-xs text-ink-faint">{pedido.fecha}</span>
           </div>
-
-          <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-ink sm:text-base">
-            <span className="font-normal text-ink-faint">Artículo:</span>
-            <span className="min-w-0 break-words">{pedido.articulo}</span>
-            <span className="chip font-mono text-[11px]">×{pedido.cantidad}</span>
-          </h3>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted sm:text-sm">
             <span className="flex items-center gap-1.5">
@@ -137,6 +135,47 @@ export function TarjetaPedido({
             </span>
           </div>
 
+          <ul className="space-y-1.5">
+            {items.map((item) => {
+              const categoria =
+                ESTILOS_CATEGORIA[item.categoria] ?? ESTILOS_CATEGORIA.Otro;
+              const estado =
+                ESTILOS_ESTADO[item.estado] ?? ESTILOS_ESTADO.Pendiente;
+              const IconoCategoria = categoria.icono;
+              const IconoEstado = estado.icono;
+
+              return (
+                <li
+                  key={item.id}
+                  className="panel-inset flex flex-col gap-2 rounded-xl px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${categoria.badge}`}
+                    >
+                      <IconoCategoria className="h-3 w-3" />
+                      {item.categoria}
+                    </span>
+                    <span className="min-w-0 break-words text-[13px] font-medium text-ink sm:text-sm">
+                      {item.articulo}
+                    </span>
+                    <span className="chip font-mono text-[11px]">×{item.cantidad}</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onAlternarEstadoItem(pedido.id, item.id)}
+                    title={`Haz clic para avanzar el estado de ${item.articulo}`}
+                    className={`inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition sm:w-auto ${estado.badge}`}
+                  >
+                    <IconoEstado className="h-3.5 w-3.5" />
+                    {item.estado}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
           {pedido.ultimaEdicion && (
             <p className="flex items-center gap-1.5 pt-0.5 text-[11px] text-sky-700/80 dark:text-sky-300/90">
               <History className="h-3 w-3 shrink-0 text-sky-600 dark:text-sky-400" />
@@ -146,16 +185,6 @@ export function TarjetaPedido({
         </div>
 
         <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-          <button
-            type="button"
-            onClick={() => onAlternarEstado(pedido.id)}
-            title="Haz clic para avanzar el estado"
-            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ring-1 ring-inset transition sm:flex-none sm:py-1.5 ${estiloEstado.badge}`}
-          >
-            <IconoEstado className="h-3.5 w-3.5" />
-            {pedido.estado}
-          </button>
-
           <button
             type="button"
             onClick={() => onEditar(pedido)}

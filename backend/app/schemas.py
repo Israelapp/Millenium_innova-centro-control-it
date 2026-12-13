@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RegistroEdicionOut(BaseModel):
@@ -76,14 +76,24 @@ class LlamadaOut(LlamadaBase):
     ultima_edicion: RegistroEdicionOut | None = None
 
 
-class PedidoBase(BaseModel):
-    cliente: str
-    telefono: str = "Sin teléfono"
+class PedidoItemBase(BaseModel):
     categoria: str = "Otro"
     articulo: str
     cantidad: int = 1
     estado: str = "Pendiente"
+
+
+class PedidoItemOut(PedidoItemBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+
+
+class PedidoBase(BaseModel):
+    cliente: str
+    telefono: str = "Sin teléfono"
     fecha: str
+    items: list[PedidoItemBase] = Field(default_factory=list)
 
 
 class PedidoCreate(PedidoBase):
@@ -93,16 +103,25 @@ class PedidoCreate(PedidoBase):
 class PedidoUpdate(BaseModel):
     cliente: str | None = None
     telefono: str | None = None
+    fecha: str | None = None
+    items: list[PedidoItemBase] | None = None
+    editado_por: str | None = None
+
+
+class PedidoItemUpdate(BaseModel):
     categoria: str | None = None
     articulo: str | None = None
     cantidad: int | None = None
     estado: str | None = None
-    fecha: str | None = None
     editado_por: str | None = None
 
 
-class PedidoOut(PedidoBase):
+class PedidoOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    cliente: str
+    telefono: str
+    fecha: str
+    items: list[PedidoItemOut]
     ultima_edicion: RegistroEdicionOut | None = None

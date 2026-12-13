@@ -2,6 +2,7 @@ import type {
   CategoriaPedido,
   EntradaTaller,
   EstadoPedido,
+  PedidoItem,
   PedidoTaller,
 } from "../type/control-it";
 
@@ -54,14 +55,26 @@ export interface LlamadaTallerUpdatePayload {
   editadoPor?: string | null;
 }
 
+export interface PedidoItemPayload {
+  categoria: string;
+  articulo: string;
+  cantidad: number;
+  estado: string;
+}
+
 export interface PedidoTallerUpdatePayload {
   cliente?: string;
   telefono?: string;
+  fecha?: string;
+  items?: PedidoItemPayload[];
+  editadoPor?: string | null;
+}
+
+export interface PedidoItemUpdatePayload {
   categoria?: string;
   articulo?: string;
   cantidad?: number;
   estado?: string;
-  fecha?: string;
   editadoPor?: string | null;
 }
 
@@ -97,16 +110,29 @@ interface ApiLlamadaTaller {
   ultima_edicion?: ApiRegistroEdicion | null;
 }
 
-interface ApiPedidoTaller {
-  id: string;
-  cliente: string;
-  telefono: string;
+interface ApiPedidoItem {
+  id: number;
   categoria: string;
   articulo: string;
   cantidad: number;
   estado: string;
+}
+
+interface ApiPedidoTaller {
+  id: string;
+  cliente: string;
+  telefono: string;
   fecha: string;
+  items: ApiPedidoItem[];
   ultima_edicion?: ApiRegistroEdicion | null;
+}
+
+interface ApiPedidoTallerCreate {
+  id: string;
+  cliente: string;
+  telefono: string;
+  fecha: string;
+  items: PedidoItemPayload[];
 }
 
 function mapEntradaFromApi(item: ApiEntradaTaller): EntradaTaller {
@@ -214,16 +240,23 @@ function mapLlamadaToApiUpdate(
   return body;
 }
 
+function mapPedidoItemFromApi(item: ApiPedidoItem): PedidoItem {
+  return {
+    id: item.id,
+    categoria: item.categoria as CategoriaPedido,
+    articulo: item.articulo,
+    cantidad: item.cantidad,
+    estado: item.estado as EstadoPedido,
+  };
+}
+
 function mapPedidoFromApi(item: ApiPedidoTaller): PedidoTaller {
   return {
     id: item.id,
     cliente: item.cliente,
     telefono: item.telefono,
-    categoria: item.categoria as CategoriaPedido,
-    articulo: item.articulo,
-    cantidad: item.cantidad,
-    estado: item.estado as EstadoPedido,
     fecha: item.fecha,
+    items: (item.items ?? []).map(mapPedidoItemFromApi),
     ultimaEdicion: item.ultima_edicion
       ? {
           tecnico: item.ultima_edicion.tecnico,
@@ -233,16 +266,18 @@ function mapPedidoFromApi(item: ApiPedidoTaller): PedidoTaller {
   };
 }
 
-function mapPedidoToApiCreate(item: PedidoTaller): ApiPedidoTaller {
+function mapPedidoToApiCreate(item: PedidoTaller): ApiPedidoTallerCreate {
   return {
     id: item.id,
     cliente: item.cliente,
     telefono: item.telefono,
-    categoria: item.categoria,
-    articulo: item.articulo,
-    cantidad: item.cantidad,
-    estado: item.estado,
     fecha: item.fecha,
+    items: item.items.map(({ categoria, articulo, cantidad, estado }) => ({
+      categoria,
+      articulo,
+      cantidad,
+      estado,
+    })),
   };
 }
 
@@ -252,11 +287,20 @@ function mapPedidoToApiUpdate(
   const body: Record<string, unknown> = {};
   if (cambios.cliente !== undefined) body.cliente = cambios.cliente;
   if (cambios.telefono !== undefined) body.telefono = cambios.telefono;
+  if (cambios.fecha !== undefined) body.fecha = cambios.fecha;
+  if (cambios.items !== undefined) body.items = cambios.items;
+  if (cambios.editadoPor !== undefined) body.editado_por = cambios.editadoPor;
+  return body;
+}
+
+function mapPedidoItemToApiUpdate(
+  cambios: PedidoItemUpdatePayload
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
   if (cambios.categoria !== undefined) body.categoria = cambios.categoria;
   if (cambios.articulo !== undefined) body.articulo = cambios.articulo;
   if (cambios.cantidad !== undefined) body.cantidad = cambios.cantidad;
   if (cambios.estado !== undefined) body.estado = cambios.estado;
-  if (cambios.fecha !== undefined) body.fecha = cambios.fecha;
   if (cambios.editadoPor !== undefined) body.editado_por = cambios.editadoPor;
   return body;
 }
@@ -373,6 +417,20 @@ export const pedidosApi = {
       {
         method: "PATCH",
         body: JSON.stringify(mapPedidoToApiUpdate(payload)),
+      }
+    );
+    return mapPedidoFromApi(data);
+  },
+  actualizarItem: async (
+    pedidoId: string,
+    itemId: number,
+    payload: PedidoItemUpdatePayload
+  ): Promise<PedidoTaller> => {
+    const data = await requestJson<ApiPedidoTaller>(
+      `/pedidos/${encodeURIComponent(pedidoId)}/items/${itemId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(mapPedidoItemToApiUpdate(payload)),
       }
     );
     return mapPedidoFromApi(data);

@@ -88,15 +88,29 @@ export function usePedidosTaller() {
     []
   );
 
-  const alternarEstadoPedido = useCallback(
-    async (id: string) => {
-      const actual = pedidos.find((item) => item.id === id);
-      if (!actual) return;
-      await editarPedido(id, {
-        estado: siguienteEstadoPedido(actual.estado),
-      });
+  const alternarEstadoItem = useCallback(
+    async (pedidoId: string, itemId: number) => {
+      const actual = pedidos.find((item) => item.id === pedidoId);
+      const detalle = actual?.items.find((item) => item.id === itemId);
+      if (!detalle) return;
+
+      setError(null);
+      try {
+        const actualizado = await pedidosApi.actualizarItem(pedidoId, itemId, {
+          estado: siguienteEstadoPedido(detalle.estado),
+        });
+        setPedidos((prev) =>
+          prev.map((item) => (item.id === pedidoId ? actualizado : item))
+        );
+        return actualizado;
+      } catch (err) {
+        setError(
+          describirError(err, 'Error al actualizar el estado del artículo')
+        );
+        throw err;
+      }
     },
-    [pedidos, editarPedido]
+    [pedidos]
   );
 
   const eliminarPedido = useCallback(async (id: string) => {
@@ -117,7 +131,7 @@ export function usePedidosTaller() {
     cargarPedidos,
     agregarPedido,
     editarPedido,
-    alternarEstadoPedido,
+    alternarEstadoItem,
     eliminarPedido,
   };
 }

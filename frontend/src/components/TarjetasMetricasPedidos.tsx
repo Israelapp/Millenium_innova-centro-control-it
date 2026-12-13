@@ -36,14 +36,15 @@ export function TarjetasMetricasPedidos({
     );
   }
 
-  const pendientes = pedidos.filter((item) => item.estado === 'Pendiente').length;
-  const enPedido = pedidos.filter((item) => item.estado === 'Pedido').length;
-  const recibidos = pedidos.filter((item) => item.estado === 'Recibido').length;
-  const entregados = pedidos.filter((item) => item.estado === 'Entregado').length;
+  const items = pedidos.flatMap((pedido) => pedido.items ?? []);
+  const pendientes = items.filter((item) => item.estado === 'Pendiente').length;
+  const enPedido = items.filter((item) => item.estado === 'Pedido').length;
+  const recibidos = items.filter((item) => item.estado === 'Recibido').length;
+  const entregados = items.filter((item) => item.estado === 'Entregado').length;
 
   const metricas = [
     {
-      etiqueta: 'Pendientes',
+      etiqueta: 'Art. pendientes',
       valor: pendientes,
       icono: Clock,
       estilosIcono:
@@ -52,7 +53,7 @@ export function TarjetasMetricasPedidos({
       barra: 'bg-amber-500 dark:bg-amber-400',
     },
     {
-      etiqueta: 'En pedido',
+      etiqueta: 'Art. en pedido',
       valor: enPedido,
       icono: Truck,
       estilosIcono:
@@ -61,7 +62,7 @@ export function TarjetasMetricasPedidos({
       barra: 'bg-sky-500 dark:bg-sky-400',
     },
     {
-      etiqueta: 'Recibidos',
+      etiqueta: 'Art. recibidos',
       valor: recibidos,
       icono: PackageCheck,
       estilosIcono:
@@ -70,7 +71,7 @@ export function TarjetasMetricasPedidos({
       barra: 'bg-violet-500 dark:bg-violet-400',
     },
     {
-      etiqueta: 'Entregados',
+      etiqueta: 'Art. entregados',
       valor: entregados,
       icono: CheckCircle2,
       estilosIcono:

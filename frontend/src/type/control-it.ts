@@ -24,14 +24,19 @@ export interface EntradaTaller {
   estado: EstadoTaller;
 }
 
-export interface PedidoTaller {
-  id: string;
-  cliente: string;
-  telefono: string;
+export interface PedidoItem {
+  id: number;
   categoria: CategoriaPedido;
   articulo: string;
   cantidad: number;
   estado: EstadoPedido;
+}
+
+export interface PedidoTaller {
+  id: string;
+  cliente: string;
+  telefono: string;
   fecha: string;
+  items: PedidoItem[];
   ultimaEdicion?: { tecnico: string; fecha: string };
 }

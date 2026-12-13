@@ -2,11 +2,20 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import Base, crear_copia_seguridad, engine
+from . import models  # noqa: F401  (registra las tablas antes de crearlas)
+from .database import (
+    Base,
+    crear_copia_seguridad,
+    engine,
+    extraer_pedidos_legacy,
+    reinsertar_pedidos_legacy,
+)
 from .routers import entradas, llamadas, pedidos
 
 crear_copia_seguridad()
+pedidos_legacy = extraer_pedidos_legacy()
 Base.metadata.create_all(bind=engine)
+reinsertar_pedidos_legacy(pedidos_legacy)
 
 app = FastAPI(title="Centro de Control y Gestión IT API", version="1.0.0")
 

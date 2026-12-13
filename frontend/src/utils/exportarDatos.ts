@@ -15,7 +15,7 @@ function esLlamada(item: RegistroExportable): item is LlamadaTaller {
 }
 
 function esPedido(item: RegistroExportable): item is PedidoTaller {
-  return 'articulo' in item && 'cantidad' in item;
+  return 'items' in item;
 }
 
 function tipoRegistro(item: RegistroExportable): TipoRegistro {
@@ -74,48 +74,70 @@ function cabecerasExportacion(tipo: TipoRegistro): string[] {
   ];
 }
 
-function filaExportacion(item: RegistroExportable): string[] {
+function filasExportacion(item: RegistroExportable): string[][] {
   if (esPedido(item)) {
-    return [
+    const items = item.items ?? [];
+
+    if (items.length === 0) {
+      return [
+        [
+          item.id,
+          item.fecha,
+          item.cliente,
+          item.telefono,
+          '—',
+          '—',
+          '0',
+          '—',
+          formatearUltimaEdicion(item),
+        ],
+      ];
+    }
+
+    return items.map((detalle) => [
       item.id,
       item.fecha,
       item.cliente,
       item.telefono,
-      item.categoria,
-      item.articulo,
-      String(item.cantidad),
-      item.estado,
+      detalle.categoria,
+      detalle.articulo,
+      String(detalle.cantidad),
+      detalle.estado,
       formatearUltimaEdicion(item),
-    ];
+    ]);
   }
 
   if (esLlamada(item)) {
     return [
-      item.id,
-      item.fecha,
-      item.cliente,
-      item.telefono,
-      item.empresa,
-      item.prioridad,
-      item.tecnicoAsignado || 'Sin asignar',
-      item.estado,
-      item.motivo,
-      formatearUltimaEdicion(item),
+      [
+        item.id,
+        item.fecha,
+        item.cliente,
+        item.telefono,
+        item.empresa,
+        item.prioridad,
+        item.tecnicoAsignado || 'Sin asignar',
+        item.estado,
+        item.motivo,
+        formatearUltimaEdicion(item),
+      ],
     ];
   }
 
   return [
-    item.id,
-    item.fechaAlta,
-    item.cliente,
-    item.dispositivo,
-    item.diagnostico || '—',
-    item.mantenimiento || '—',
-    item.para,
-    item.prioridad,
-    item.tecnicoAsignado || 'Sin asignar',
-    item.estado,
-    formatearUltimaEdicion(item),
+    [
+      item.id,
+      item.fechaAlta,
+      item.cliente,
+      item.dispositivo,
+      item.diagnostico || '—',
+      item.mantenimiento || '—',
+      item.para,
+      item.prioridad,
+      item.tecnicoAsignado || 'Sin asignar',
+      item.estado,
+      formatearUltimaEdicion(item),
+    ],
   ];
 }
 
@@ -172,12 +194,11 @@ export async function exportarWord(
   const tipo = tipoRegistro(registros[0]);
   const cabeceras = cabecerasExportacion(tipo);
 
-  const filasTabla = registros.map(
-    (item) =>
+  const filas = registros.flatMap(filasExportacion);
+  const filasTabla = filas.map(
+    (fila) =>
       new TableRow({
-        children: filaExportacion(item).map((valor) =>
-          crearCelda(docx, String(valor))
-        ),
+        children: fila.map((valor) => crearCelda(docx, String(valor))),
       })
   );
 
@@ -248,7 +269,7 @@ export async function exportarPDF(
 
   const tipo = tipoRegistro(registros[0]);
   const columnas = cabecerasExportacion(tipo);
-  const filas = registros.map(filaExportacion);
+  const filas = registros.flatMap(filasExportacion);
 
   autoTable(doc, {
     head: [columnas],

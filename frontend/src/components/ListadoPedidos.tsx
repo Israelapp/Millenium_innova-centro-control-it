@@ -8,7 +8,7 @@ interface ListadoPedidosProps {
   hayFiltrosActivos: boolean;
   onLimpiarFiltros: () => void;
   cargando?: boolean;
-  onAlternarEstado: (id: string) => void;
+  onAlternarEstadoItem: (pedidoId: string, itemId: number) => void;
   onEditar: (pedido: PedidoTaller) => void;
   onEliminar: (id: string) => void;
 }
@@ -19,7 +19,7 @@ export function ListadoPedidos({
   hayFiltrosActivos,
   onLimpiarFiltros,
   cargando = false,
-  onAlternarEstado,
+  onAlternarEstadoItem,
   onEditar,
   onEliminar,
 }: ListadoPedidosProps) {
@@ -83,7 +83,7 @@ export function ListadoPedidos({
         >
           <TarjetaPedido
             pedido={item}
-            onAlternarEstado={onAlternarEstado}
+            onAlternarEstadoItem={onAlternarEstadoItem}
             onEditar={onEditar}
             onEliminar={onEliminar}
           />

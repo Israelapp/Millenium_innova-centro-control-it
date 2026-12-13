@@ -27,20 +27,38 @@ export function useFiltrosPedidos(pedidos: PedidoTaller[]) {
     filtroEstado !== 'Todos' ||
     filtroCategoria !== 'Todas';
 
-  const pedidosFiltrados = pedidos.filter((item) => {
-    if (filtroEstado !== 'Todos' && item.estado !== filtroEstado) return false;
-    if (filtroCategoria !== 'Todas' && item.categoria !== filtroCategoria) {
+  const pedidosFiltrados = pedidos.filter((pedido) => {
+    const items = pedido.items ?? [];
+
+    if (
+      filtroEstado !== 'Todos' &&
+      !items.some((item) => item.estado === filtroEstado)
+    ) {
       return false;
     }
+
+    if (
+      filtroCategoria !== 'Todas' &&
+      !items.some((item) => item.categoria === filtroCategoria)
+    ) {
+      return false;
+    }
+
     if (!busqueda) return true;
-    return [
-      item.id,
-      item.cliente,
-      item.telefono,
-      item.categoria,
-      item.articulo,
-      item.estado,
-    ].some((valor) => String(valor ?? '').toLowerCase().includes(busqueda));
+
+    const valores: unknown[] = [
+      pedido.id,
+      pedido.cliente,
+      pedido.telefono,
+      pedido.fecha,
+    ];
+    for (const item of items) {
+      valores.push(item.categoria, item.articulo, item.estado);
+    }
+
+    return valores.some((valor) =>
+      String(valor ?? '').toLowerCase().includes(busqueda)
+    );
   });
 
   return {
