@@ -9,6 +9,8 @@ from pathlib import Path
 import uvicorn
 import webview
 
+from app.main import app as fastapi_app
+
 
 def _mostrar_error(mensaje: str) -> None:
     """Muestra un error visible incluso cuando se ejecuta con pythonw.exe."""
