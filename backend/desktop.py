@@ -21,6 +21,13 @@ def _mostrar_error(mensaje: str) -> None:
     print(mensaje, file=sys.stderr)
 
 
+def _base_dir() -> Path:
+    # PyInstaller (onefile/onedir) extrae los datos en _MEIPASS.
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    return Path(__file__).resolve().parent
+
+
 def puerto_libre() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -46,19 +53,28 @@ class Servidor(uvicorn.Server):
 
 
 def main() -> None:
-    backend_dir = Path(__file__).resolve().parent
-    raiz = backend_dir.parent
-    frontend_dist = raiz / "frontend" / "dist"
+    base_dir = _base_dir()
 
-    # Asegura imports y rutas estables aunque se lance con doble clic.
-    os.chdir(backend_dir)
-    if str(backend_dir) not in sys.path:
-        sys.path.insert(0, str(backend_dir))
+    # Asegura imports y rutas estables (dev y empaquetado).
+    if str(base_dir) not in sys.path:
+        sys.path.insert(0, str(base_dir))
+    try:
+        os.chdir(base_dir)
+    except OSError:
+        pass
 
-    if not (frontend_dist / "index.html").is_file():
+    # En modo dev: backend/desktop.py -> frontend/dist está en ../frontend/dist.
+    # En modo empaquetado: incluimos frontend/dist dentro del bundle.
+    candidatos_dist = [
+        base_dir / "frontend" / "dist",
+        base_dir.parent / "frontend" / "dist",
+    ]
+    frontend_dist = next((p for p in candidatos_dist if (p / "index.html").is_file()), None)
+
+    if frontend_dist is None:
         raise RuntimeError(
             "No se encontró la interfaz compilada (frontend/dist/index.html).\n\n"
-            "Abre una terminal en la carpeta del proyecto y ejecuta:\n"
+            "Reinstala la aplicación o, si es modo desarrollo, ejecuta:\n"
             "  cd frontend\n"
             "  npm run build"
         )
@@ -67,7 +83,7 @@ def main() -> None:
 
     puerto = puerto_libre()
     config = uvicorn.Config(
-        "app.main:app",
+        fastapi_app,
         host="127.0.0.1",
         port=puerto,
         log_level="warning",

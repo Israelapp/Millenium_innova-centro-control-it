@@ -27,3 +27,7 @@ dist/
 build/
 .vite/
 *.log
+
+# Instalador (binarios generados)
+installer/output/
+backend/CentroControlIT.spec

@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import sys
 from collections.abc import Generator
 from contextlib import closing
 from datetime import datetime
@@ -8,10 +9,34 @@ from typing import Any
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-# La base de datos vive siempre junto al backend, sin depender de la carpeta
+def _ruta_base_datos() -> Path:
+    """Resuelve la ruta de la BD SQLite.
+
+    - DATABASE_URL tiene prioridad (permite sobrescribir).
+    - App empaquetada (PyInstaller): guarda en LOCALAPPDATA para que sea
+      escribible y por usuario, aunque se instale en Program Files.
+    - Modo desarrollo: guarda junto al backend (como antes).
+    Si existe una BD antigua junto al backend y aún no hay BD en la ruta
+    nueva, se reutiliza la antigua para no perder datos.
+    """
+    base = Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "CentroControlIT"
+    ruta_empaquetada = base / "control_it.db"
+
+    if getattr(sys, "frozen", False):
+        base.mkdir(parents=True, exist_ok=True)
+        return ruta_empaquetada
+
+    ruta_desarrollo = DIRECTORIO_BACKEND / "control_it.db"
+    # Si ya hay una BD de usuario (migrada) úsala; si no, conserva la de desarrollo.
+    if ruta_empaquetada.is_file() and not ruta_desarrollo.is_file():
+        return ruta_empaquetada
+    return ruta_desarrollo
+
+
+# La base de datos vive siempre en una ruta estable, sin depender de la carpeta
 # desde la que se lance el proceso. DATABASE_URL permite sobrescribirla.
 DIRECTORIO_BACKEND = Path(__file__).resolve().parent.parent
-RUTA_BASE_DATOS = DIRECTORIO_BACKEND / "control_it.db"
+RUTA_BASE_DATOS = _ruta_base_datos()
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{RUTA_BASE_DATOS.as_posix()}")
 
@@ -24,9 +49,10 @@ engine = create_engine(DATABASE_URL, connect_args=connect_args)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Copias de seguridad automáticas de la base SQLite (se conservan las últimas).
+# Copias de seguridad autom?ticas de la base SQLite (se conservan las ?ltimas).
 MAX_COPIAS_SEGURIDAD = 7
-DIRECTORIO_COPIAS = DIRECTORIO_BACKEND / "backups"
+# Las copias se guardan junto a la BD (escribible tanto en dev como instalado).
+DIRECTORIO_COPIAS = RUTA_BASE_DATOS.parent / "backups"
 
 
 def crear_copia_seguridad() -> Path | None:
