@@ -6,9 +6,28 @@ import type {
   PedidoTaller,
 } from "../type/control-it";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, "") ||
-  "http://127.0.0.1:8000/api";
+function resolverApiBaseUrl(): string {
+  const configurada = import.meta.env.VITE_API_URL?.trim()?.replace(/\/+$/, "");
+  const esDev = import.meta.env.DEV;
+
+  if (typeof window !== "undefined") {
+    const { protocol, origin } = window.location;
+    if (protocol === "http:" || protocol === "https:") {
+      // En desarrollo (Vite) la API corre en otro puerto.
+      if (esDev) return configurada || "http://127.0.0.1:8000/api";
+      // En producción servida por el backend / app de escritorio: mismo origen.
+      // Respeta una URL explícita no-local (despliegue remoto).
+      if (configurada && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(configurada)) {
+        return configurada;
+      }
+      return `${origin}/api`;
+    }
+  }
+
+  return configurada || "http://127.0.0.1:8000/api";
+}
+
+const API_BASE_URL = resolverApiBaseUrl();
 
 export interface RegistroEdicion {
   tecnico: string;
