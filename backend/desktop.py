@@ -1,15 +1,80 @@
+import json
 import os
 import socket
 import sys
 import threading
 import time
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 import uvicorn
 import webview
 
-from app.main import app as fastapi_app
+# Puerto fijo en modo red: los clientes necesitan saber dónde está el servidor
+# y el firewall necesita una regla concreta (la crea el instalador).
+PUERTO_RED = 8765
+MODOS_VALIDOS = {"local", "servidor", "cliente"}
+TITULO = "Centro de Control IT · Millenium Innova"
+
+
+@dataclass
+class Configuracion:
+    """Cómo arranca este equipo.
+
+    - local:    backend propio solo para este PC (comportamiento original).
+    - servidor: backend propio abierto a la red; guarda la BD compartida.
+    - cliente:  sin backend; abre la interfaz servida por el PC servidor.
+    """
+
+    modo: str = "local"
+    servidor: str = ""
+    puerto: int = PUERTO_RED
+
+
+def ruta_configuracion() -> Path:
+    """config.json común a todos los usuarios del equipo (lo escribe el instalador)."""
+    return Path(os.getenv("PROGRAMDATA") or r"C:\ProgramData") / "CentroControlIT" / "config.json"
+
+
+def leer_configuracion() -> Configuracion:
+    """Lee config.json y devuelve una Configuracion válida.
+
+    El instalador escribe algo como:
+        {"modo": "cliente", "servidor": "192.168.1.20", "puerto": 8765}
+    """
+    ruta = ruta_configuracion()
+    # Sin archivo (desarrollo o instalación antigua): modo local, como antes.
+    if not ruta.is_file():
+        return Configuracion()
+
+    # Un archivo roto es un error visible: caer en "local" sin avisar haría que
+    # un cliente guardase datos en una BD propia sin que nadie lo notara.
+    try:
+        data = json.loads(ruta.read_text(encoding="utf-8-sig"))
+        modo = str(data.get("modo", "local")).strip().lower()
+        servidor = str(data.get("servidor", "")).strip()
+        puerto = int(data.get("puerto", PUERTO_RED))
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        raise RuntimeError(
+            f"El archivo de configuración no es válido:\n{ruta}\n\n{exc}\n\n"
+            "Vuelve a ejecutar el instalador para configurarlo de nuevo."
+        ) from exc
+
+    if modo not in MODOS_VALIDOS:
+        raise RuntimeError(
+            f"Modo desconocido '{modo}' en {ruta}.\n\n"
+            f"Valores permitidos: {', '.join(sorted(MODOS_VALIDOS))}."
+        )
+    if modo == "cliente" and not servidor:
+        raise RuntimeError(
+            f"Este equipo está configurado como cliente pero no indica servidor.\n\n"
+            f"Edita {ruta} o vuelve a ejecutar el instalador."
+        )
+    if not 1 <= puerto <= 65535:
+        raise RuntimeError(f"Puerto no válido ({puerto}) en {ruta}.")
+
+    return Configuracion(modo=modo, servidor=servidor, puerto=puerto)
 
 
 def _mostrar_error(mensaje: str) -> None:
@@ -36,6 +101,15 @@ def puerto_libre() -> int:
         return int(s.getsockname()[1])
 
 
+def puerto_ocupado(puerto: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("0.0.0.0", puerto))
+        except OSError:
+            return True
+    return False
+
+
 def esperar_servidor(url: str, timeout: float = 30.0) -> bool:
     limite = time.time() + timeout
     while time.time() < limite:
@@ -54,17 +128,8 @@ class Servidor(uvicorn.Server):
         return
 
 
-def main() -> None:
-    base_dir = _base_dir()
-
-    # Asegura imports y rutas estables (dev y empaquetado).
-    if str(base_dir) not in sys.path:
-        sys.path.insert(0, str(base_dir))
-    try:
-        os.chdir(base_dir)
-    except OSError:
-        pass
-
+def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]:
+    """Arranca FastAPI en un hilo y devuelve (servidor, url local para la ventana)."""
     # En modo dev: backend/desktop.py -> frontend/dist está en ../frontend/dist.
     # En modo empaquetado: incluimos frontend/dist dentro del bundle.
     candidatos_dist = [
@@ -83,18 +148,31 @@ def main() -> None:
 
     os.environ.setdefault("FRONTEND_DIST", str(frontend_dist))
 
-    puerto = puerto_libre()
-    config = uvicorn.Config(
-        fastapi_app,
-        host="127.0.0.1",
-        port=puerto,
-        log_level="warning",
-        access_log=False,
-    )
-    servidor = Servidor(config)
+    if cfg.modo == "servidor":
+        host, puerto = "0.0.0.0", cfg.puerto
+        if puerto_ocupado(puerto):
+            raise RuntimeError(
+                f"El puerto {puerto} ya está en uso.\n\n"
+                "¿Está ya abierto Centro de Control IT en este equipo? "
+                "Ciérralo y vuelve a intentarlo."
+            )
+    else:
+        host, puerto = "127.0.0.1", puerto_libre()
 
-    hilo = threading.Thread(target=servidor.run, daemon=True)
-    hilo.start()
+    # Import diferido: crear/migrar la BD solo cuando este equipo la aloja
+    # (un cliente no debe generar una base de datos local vacía).
+    from app.main import app as fastapi_app
+
+    servidor = Servidor(
+        uvicorn.Config(
+            fastapi_app,
+            host=host,
+            port=puerto,
+            log_level="warning",
+            access_log=False,
+        )
+    )
+    threading.Thread(target=servidor.run, daemon=True).start()
 
     url = f"http://127.0.0.1:{puerto}/"
     if not esperar_servidor(f"{url}api/health"):
@@ -102,22 +180,58 @@ def main() -> None:
             "El servidor local no arrancó a tiempo.\n\n"
             "Comprueba que no haya otro programa usando el puerto y vuelve a intentarlo."
         )
+    return servidor, url
+
+
+def main() -> None:
+    base_dir = _base_dir()
+
+    # Asegura imports y rutas estables (dev y empaquetado).
+    if str(base_dir) not in sys.path:
+        sys.path.insert(0, str(base_dir))
+    try:
+        os.chdir(base_dir)
+    except OSError:
+        pass
+
+    cfg = leer_configuracion()
+    servidor: Servidor | None = None
+    titulo = TITULO
+
+    if cfg.modo == "cliente":
+        url = f"http://{cfg.servidor}:{cfg.puerto}/"
+        if not esperar_servidor(f"{url}api/health", timeout=10):
+            raise RuntimeError(
+                f"No se puede conectar con el servidor {cfg.servidor}:{cfg.puerto}.\n\n"
+                "Comprueba que el ordenador servidor está encendido, con "
+                "Centro de Control IT abierto, y en la misma red que este equipo.\n\n"
+                f"Configuración: {ruta_configuracion()}"
+            )
+        titulo += f" · conectado a {cfg.servidor}"
+    else:
+        servidor, url = arrancar_backend(base_dir, cfg)
+        if cfg.modo == "servidor":
+            titulo += " · SERVIDOR (no cerrar)"
 
     ventana = webview.create_window(
-        title="Centro de Control IT · Millenium Innova",
+        title=titulo,
         url=url,
         width=1400,
         height=900,
         min_size=(1100, 700),
         background_color="#0f172a",
+        # Cerrar el servidor deja sin servicio a los demás equipos: pide confirmación.
+        confirm_close=cfg.modo == "servidor",
     )
 
     def al_cerrar():
-        servidor.should_exit = True
+        if servidor is not None:
+            servidor.should_exit = True
 
     ventana.events.closing += al_cerrar
     webview.start()
-    servidor.should_exit = True
+    if servidor is not None:
+        servidor.should_exit = True
 
 
 if __name__ == "__main__":
