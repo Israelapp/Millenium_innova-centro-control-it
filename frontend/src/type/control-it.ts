@@ -16,6 +16,7 @@ export interface EntradaTaller {
   para: string;
   fechaAlta: string;
   cliente: string;
+  telefono?: string;
   prioridad: Prioridad;
   dispositivo: string;
   diagnostico?: string;

@@ -2,7 +2,7 @@
 ; Generado para distribuir la app de escritorio (Windows + WebView2).
 
 #define AppName "Centro de Control IT"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppPublisher "Millenium Innova"
 #define AppExeName "CentroControlIT.exe"
 
@@ -34,9 +34,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\backend\dist\CentroControlIT\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\backend\dist\CentroControlIT\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Herramienta para reparar/diagnosticar la conexión en red.
+Source: "reparar-red.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Reparar conexion de red.bat"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+Name: "{autoprograms}\Reparar conexion de red ({#AppName})"; Filename: "{app}\Reparar conexion de red.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
@@ -49,6 +53,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 [UninstallRun]
 ; Quita la regla de firewall del modo servidor (no falla si no existe).
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName}"""; Flags: runhidden; RunOnceId: "BorrarReglaFirewall"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} (programa)"""; Flags: runhidden; RunOnceId: "BorrarReglaPrograma"
 
 [Code]
 const
@@ -131,13 +136,13 @@ begin
           '", "puerto": ' + PUERTO_RED + '}';
   SaveStringToFile(Dir + '\config.json', Json, False);
 
-  // Regla de firewall solo en el servidor. Vale para cualquier tipo de red
-  // (Windows a menudo marca la de la oficina como "Pública"), pero solo admite
-  // equipos de la misma red local (remoteip=localsubnet), nunca de internet.
+  // Firewall: siempre se quita la regla antigua; en el servidor se ejecuta
+  // reparar-red.ps1, que además elimina los BLOQUEOS que Windows crea para el
+  // programa (tienen prioridad sobre cualquier regla de permitir).
   Exec(ExpandConstant('{sys}\netsh.exe'),
     'advfirewall firewall delete rule name="{#AppName}"', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
   if ModoElegido() = 'servidor' then
-    Exec(ExpandConstant('{sys}\netsh.exe'),
-      'advfirewall firewall add rule name="{#AppName}" dir=in action=allow protocol=TCP localport=' +
-      PUERTO_RED + ' profile=any remoteip=localsubnet', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\reparar-red.ps1') + '" -Silencioso',
+      '', SW_HIDE, ewWaitUntilTerminated, Codigo);
 end;

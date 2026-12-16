@@ -53,6 +53,7 @@ export interface EntradaTallerUpdatePayload {
   para?: string;
   fechaAlta?: string;
   cliente?: string;
+  telefono?: string | null;
   prioridad?: string;
   dispositivo?: string;
   diagnostico?: string | null;
@@ -107,6 +108,7 @@ interface ApiEntradaTaller {
   para: string;
   fecha_alta: string;
   cliente: string;
+  telefono?: string | null;
   prioridad: string;
   dispositivo: string;
   diagnostico?: string | null;
@@ -160,6 +162,7 @@ function mapEntradaFromApi(item: ApiEntradaTaller): EntradaTaller {
     para: item.para,
     fechaAlta: item.fecha_alta,
     cliente: item.cliente,
+    telefono: item.telefono ?? "",
     prioridad: item.prioridad,
     dispositivo: item.dispositivo,
     diagnostico: item.diagnostico ?? "",
@@ -181,6 +184,7 @@ function mapEntradaToApiCreate(item: EntradaTaller): ApiEntradaTaller {
     para: item.para,
     fecha_alta: item.fechaAlta,
     cliente: item.cliente,
+    telefono: item.telefono?.trim() || null,
     prioridad: item.prioridad,
     dispositivo: item.dispositivo,
     diagnostico: item.diagnostico ?? "",
@@ -197,6 +201,7 @@ function mapEntradaToApiUpdate(
   if (cambios.para !== undefined) body.para = cambios.para;
   if (cambios.fechaAlta !== undefined) body.fecha_alta = cambios.fechaAlta;
   if (cambios.cliente !== undefined) body.cliente = cambios.cliente;
+  if (cambios.telefono !== undefined) body.telefono = cambios.telefono;
   if (cambios.prioridad !== undefined) body.prioridad = cambios.prioridad;
   if (cambios.dispositivo !== undefined) body.dispositivo = cambios.dispositivo;
   if (cambios.diagnostico !== undefined) body.diagnostico = cambios.diagnostico;

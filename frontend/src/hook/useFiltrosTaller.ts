@@ -61,6 +61,7 @@ export function useFiltrosTaller({
     return [
       item.id,
       item.cliente,
+      item.telefono,
       item.dispositivo,
       item.para,
       item.tecnicoAsignado,

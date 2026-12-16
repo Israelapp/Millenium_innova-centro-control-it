@@ -10,6 +10,7 @@ class EntradaTallerDB(Base):
     para = Column(String(100), nullable=False, default="MILLENIUM")
     fecha_alta = Column(String(32), nullable=False)
     cliente = Column(String(120), nullable=False)
+    telefono = Column(String(40), nullable=True)
     prioridad = Column(String(20), nullable=False, default="Media")
     dispositivo = Column(String(150), nullable=False)
     diagnostico = Column(Text, nullable=True)

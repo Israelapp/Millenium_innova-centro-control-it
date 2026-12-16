@@ -11,7 +11,6 @@ from pathlib import Path
 import uvicorn
 import webview
 
-<<<<<<< Updated upstream
 # Puerto fijo en modo red: los clientes necesitan saber dónde está el servidor
 # y el firewall necesita una regla concreta (la crea el instalador).
 PUERTO_RED = 8765
@@ -77,8 +76,6 @@ def leer_configuracion() -> Configuracion:
 
     return Configuracion(modo=modo, servidor=servidor, puerto=puerto)
 
-=======
->>>>>>> Stashed changes
 
 def _mostrar_error(mensaje: str) -> None:
     """Muestra un error visible incluso cuando se ejecuta con pythonw.exe."""
@@ -150,11 +147,13 @@ def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]
         )
 
     # IMPORTANTE: establecer FRONTEND_DIST ANTES de importar app.main.
-    # main.py resuelve la ruta del frontend en tiempo de importaci?n; si se
+    # main.py resuelve la ruta del frontend en tiempo de importación; si se
     # importa antes, ignora esta variable y en el exe empaquetado (PyInstaller)
     # cae al fallback incorrecto y la ruta "/" devuelve JSON (detail Not Found).
     os.environ["FRONTEND_DIST"] = str(frontend_dist)
 
+    # Import diferido: crear/migrar la BD solo cuando este equipo la aloja
+    # (un cliente no debe generar una base de datos local vacía).
     from app.main import app as fastapi_app
 
     if cfg.modo == "servidor":
@@ -167,10 +166,6 @@ def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]
             )
     else:
         host, puerto = "127.0.0.1", puerto_libre()
-
-    # Import diferido: crear/migrar la BD solo cuando este equipo la aloja
-    # (un cliente no debe generar una base de datos local vacía).
-    from app.main import app as fastapi_app
 
     servidor = Servidor(
         uvicorn.Config(

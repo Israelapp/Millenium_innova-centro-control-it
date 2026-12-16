@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from . import models  # noqa: F401  (registra las tablas antes de crearlas)
 from .database import (
     Base,
+    asegurar_columnas_nuevas,
     crear_copia_seguridad,
     engine,
     extraer_pedidos_legacy,
@@ -20,6 +21,7 @@ from .routers import entradas, llamadas, pedidos
 crear_copia_seguridad()
 pedidos_legacy = extraer_pedidos_legacy()
 Base.metadata.create_all(bind=engine)
+asegurar_columnas_nuevas()
 reinsertar_pedidos_legacy(pedidos_legacy)
 
 app = FastAPI(title="Centro de Control y Gestión IT API", version="1.0.0")
@@ -48,14 +50,14 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Sirve la interfaz compilada (frontend/dist) cuando existe. As? la app
+# Sirve la interfaz compilada (frontend/dist) cuando existe. Así la app
 # funciona como escritorio o como web local sin depender de Vite.
 def _resolver_frontend_dist() -> Path:
     env = os.getenv("FRONTEND_DIST", "").strip()
     candidatos: list[Path] = []
     if env:
         candidatos.append(Path(env))
-    # C?digo fuente: backend/app/main.py -> ../../frontend/dist
+    # Código fuente: backend/app/main.py -> ../../frontend/dist
     candidatos.append(Path(__file__).resolve().parent.parent.parent / "frontend" / "dist")
     # PyInstaller (onedir): datos en _MEIPASS/frontend/dist
     meipass = getattr(sys, "_MEIPASS", None)
