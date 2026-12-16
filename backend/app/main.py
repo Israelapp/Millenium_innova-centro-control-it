@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -47,14 +48,29 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Sirve la interfaz compilada (frontend/dist) cuando existe. Así la app
+# Sirve la interfaz compilada (frontend/dist) cuando existe. As? la app
 # funciona como escritorio o como web local sin depender de Vite.
-FRONTEND_DIST = Path(
-    os.getenv(
-        "FRONTEND_DIST",
-        str(Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"),
-    )
-)
+def _resolver_frontend_dist() -> Path:
+    env = os.getenv("FRONTEND_DIST", "").strip()
+    candidatos: list[Path] = []
+    if env:
+        candidatos.append(Path(env))
+    # C?digo fuente: backend/app/main.py -> ../../frontend/dist
+    candidatos.append(Path(__file__).resolve().parent.parent.parent / "frontend" / "dist")
+    # PyInstaller (onedir): datos en _MEIPASS/frontend/dist
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidatos.append(Path(meipass) / "frontend" / "dist")
+    # Junto al ejecutable (por si acaso)
+    if getattr(sys, "frozen", False):
+        candidatos.append(Path(sys.executable).resolve().parent / "frontend" / "dist")
+    for p in candidatos:
+        if (p / "index.html").is_file():
+            return p
+    return candidatos[0] if candidatos else Path("frontend/dist")
+
+
+FRONTEND_DIST = _resolver_frontend_dist()
 
 if FRONTEND_DIST.is_dir():
     assets_dir = FRONTEND_DIST / "assets"

@@ -11,6 +11,7 @@ from pathlib import Path
 import uvicorn
 import webview
 
+<<<<<<< Updated upstream
 # Puerto fijo en modo red: los clientes necesitan saber dónde está el servidor
 # y el firewall necesita una regla concreta (la crea el instalador).
 PUERTO_RED = 8765
@@ -76,6 +77,8 @@ def leer_configuracion() -> Configuracion:
 
     return Configuracion(modo=modo, servidor=servidor, puerto=puerto)
 
+=======
+>>>>>>> Stashed changes
 
 def _mostrar_error(mensaje: str) -> None:
     """Muestra un error visible incluso cuando se ejecuta con pythonw.exe."""
@@ -146,7 +149,13 @@ def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]
             "  npm run build"
         )
 
-    os.environ.setdefault("FRONTEND_DIST", str(frontend_dist))
+    # IMPORTANTE: establecer FRONTEND_DIST ANTES de importar app.main.
+    # main.py resuelve la ruta del frontend en tiempo de importaci?n; si se
+    # importa antes, ignora esta variable y en el exe empaquetado (PyInstaller)
+    # cae al fallback incorrecto y la ruta "/" devuelve JSON (detail Not Found).
+    os.environ["FRONTEND_DIST"] = str(frontend_dist)
+
+    from app.main import app as fastapi_app
 
     if cfg.modo == "servidor":
         host, puerto = "0.0.0.0", cfg.puerto
