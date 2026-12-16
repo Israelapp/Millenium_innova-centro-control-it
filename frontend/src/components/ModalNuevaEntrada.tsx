@@ -53,6 +53,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
   entradaAEditar = null,
 }) => {
   const [cliente, setCliente] = useState<string>(() => entradaAEditar?.cliente ?? '');
+  const [telefono, setTelefono] = useState<string>(() => entradaAEditar?.telefono ?? '');
   const [dispositivo, setDispositivo] = useState<string>(
     () => entradaAEditar?.dispositivo ?? ''
   );
@@ -101,6 +102,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
     setErrorEnvio(null);
 
     const tecnicoFinal = tecnico.trim() ? tecnico.trim() : null;
+    const telefonoFinal = telefono.trim();
     const diagnosticoFinal = diagnostico.trim() || undefined;
     const mantenimientoFinal = mantenimiento.trim() || undefined;
 
@@ -112,6 +114,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
         const actualizada: EntradaConEdicion = {
           ...entradaAEditar,
           cliente: cliente.trim(),
+          telefono: telefonoFinal,
           dispositivo: dispositivo.trim(),
           diagnostico: diagnosticoFinal,
           mantenimiento: mantenimientoFinal,
@@ -131,6 +134,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
           para: empresa.trim() || 'MILLENIUM',
           fechaAlta: new Date().toLocaleDateString(),
           cliente: cliente.trim(),
+          telefono: telefonoFinal,
           prioridad,
           dispositivo: dispositivo.trim(),
           diagnostico: diagnosticoFinal,
@@ -214,6 +218,21 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
                 className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+              Teléfono de contacto
+            </label>
+            <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder="Ej. 612 345 678"
+              className="input-glass w-full rounded-xl px-3 py-2.5 text-sm"
+            />
           </div>
 
           <div>

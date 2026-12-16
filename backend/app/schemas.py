@@ -10,6 +10,7 @@ class EntradaBase(BaseModel):
     para: str = "MILLENIUM"
     fecha_alta: str
     cliente: str
+    telefono: str | None = None
     prioridad: str = "Media"
     dispositivo: str
     diagnostico: str | None = None
@@ -26,6 +27,7 @@ class EntradaUpdate(BaseModel):
     para: str | None = None
     fecha_alta: str | None = None
     cliente: str | None = None
+    telefono: str | None = None
     prioridad: str | None = None
     dispositivo: str | None = None
     diagnostico: str | None = None

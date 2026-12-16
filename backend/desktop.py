@@ -11,7 +11,8 @@ from pathlib import Path
 import uvicorn
 import webview
 
-<<<<<<< Updated upstream
+from red_local import iniciar_respondedor, localizar_servidor
+
 # Puerto fijo en modo red: los clientes necesitan saber dónde está el servidor
 # y el firewall necesita una regla concreta (la crea el instalador).
 PUERTO_RED = 8765
@@ -42,7 +43,9 @@ def leer_configuracion() -> Configuracion:
     """Lee config.json y devuelve una Configuracion válida.
 
     El instalador escribe algo como:
-        {"modo": "cliente", "servidor": "192.168.1.20", "puerto": 8765}
+        {"modo": "cliente", "servidor": "", "puerto": 8765}
+
+    En modo cliente "servidor" es opcional: vacío = búsqueda automática en la red.
     """
     ruta = ruta_configuracion()
     # Sin archivo (desarrollo o instalación antigua): modo local, como antes.
@@ -67,18 +70,11 @@ def leer_configuracion() -> Configuracion:
             f"Modo desconocido '{modo}' en {ruta}.\n\n"
             f"Valores permitidos: {', '.join(sorted(MODOS_VALIDOS))}."
         )
-    if modo == "cliente" and not servidor:
-        raise RuntimeError(
-            f"Este equipo está configurado como cliente pero no indica servidor.\n\n"
-            f"Edita {ruta} o vuelve a ejecutar el instalador."
-        )
     if not 1 <= puerto <= 65535:
         raise RuntimeError(f"Puerto no válido ({puerto}) en {ruta}.")
 
     return Configuracion(modo=modo, servidor=servidor, puerto=puerto)
 
-=======
->>>>>>> Stashed changes
 
 def _mostrar_error(mensaje: str) -> None:
     """Muestra un error visible incluso cuando se ejecuta con pythonw.exe."""
@@ -150,11 +146,13 @@ def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]
         )
 
     # IMPORTANTE: establecer FRONTEND_DIST ANTES de importar app.main.
-    # main.py resuelve la ruta del frontend en tiempo de importaci?n; si se
+    # main.py resuelve la ruta del frontend en tiempo de importación; si se
     # importa antes, ignora esta variable y en el exe empaquetado (PyInstaller)
     # cae al fallback incorrecto y la ruta "/" devuelve JSON (detail Not Found).
     os.environ["FRONTEND_DIST"] = str(frontend_dist)
 
+    # Import diferido: crear/migrar la BD solo cuando este equipo la aloja
+    # (un cliente no debe generar una base de datos local vacía).
     from app.main import app as fastapi_app
 
     if cfg.modo == "servidor":
@@ -167,10 +165,6 @@ def arrancar_backend(base_dir: Path, cfg: Configuracion) -> tuple[Servidor, str]
             )
     else:
         host, puerto = "127.0.0.1", puerto_libre()
-
-    # Import diferido: crear/migrar la BD solo cuando este equipo la aloja
-    # (un cliente no debe generar una base de datos local vacía).
-    from app.main import app as fastapi_app
 
     servidor = Servidor(
         uvicorn.Config(
@@ -208,19 +202,31 @@ def main() -> None:
     titulo = TITULO
 
     if cfg.modo == "cliente":
-        url = f"http://{cfg.servidor}:{cfg.puerto}/"
-        if not esperar_servidor(f"{url}api/health", timeout=10):
+        # Sin depender de una IP fija: última dirección válida, nombre del equipo
+        # configurado o búsqueda automática en la red local.
+        encontrado = localizar_servidor(cfg.servidor, cfg.puerto)
+        if encontrado is None:
             raise RuntimeError(
-                f"No se puede conectar con el servidor {cfg.servidor}:{cfg.puerto}.\n\n"
-                "Comprueba que el ordenador servidor está encendido, con "
-                "Centro de Control IT abierto, y en la misma red que este equipo.\n\n"
+                "No se encuentra el servidor de Centro de Control IT en la red.\n\n"
+                "Comprueba que:\n"
+                " • El ordenador servidor está encendido y con Centro de Control IT abierto.\n"
+                " • Este equipo está conectado a la red de la oficina "
+                "(desde fuera de la oficina no se puede conectar).\n"
+                " • En el servidor se ha ejecutado \"Reparar conexion de red\".\n\n"
                 f"Configuración: {ruta_configuracion()}"
             )
-        titulo += f" · conectado a {cfg.servidor}"
+        host, puerto = encontrado
+        url = f"http://{host}:{puerto}/"
+        titulo += f" · conectado a {host}"
     else:
         servidor, url = arrancar_backend(base_dir, cfg)
         if cfg.modo == "servidor":
-            titulo += " · SERVIDOR (no cerrar)"
+            titulo += f" · SERVIDOR {socket.gethostname()} (no cerrar)"
+            # Responde a los clientes que buscan el servidor por la red.
+            try:
+                iniciar_respondedor(cfg.puerto)
+            except OSError:
+                pass  # Sin descubrimiento los clientes aún pueden usar nombre o caché.
 
     ventana = webview.create_window(
         title=titulo,
@@ -238,6 +244,9 @@ def main() -> None:
             servidor.should_exit = True
 
     ventana.events.closing += al_cerrar
+    # pywebview cancela por defecto TODAS las descargas (PDF/Word no se guardaban).
+    # Con esto se abre el diálogo "Guardar como" en la carpeta Descargas.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.start()
     if servidor is not None:
         servidor.should_exit = True
@@ -247,5 +256,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
+        # Solo el mensaje claro: sin "Unhandled exception" ni traceback.
         _mostrar_error(str(exc))
-        raise
+        sys.exit(1)

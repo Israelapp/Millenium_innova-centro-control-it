@@ -8,6 +8,7 @@ import {
   Pencil,
   Trash2,
   History,
+  Phone,
 } from 'lucide-react';
 import type { EntradaConEdicion } from './ModalNuevaEntrada';
 import { BotonConfirmar } from './BotonConfirmar';
@@ -52,6 +53,16 @@ export function TarjetaEntrada({
           </h3>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted sm:text-sm">
+            {entrada.telefono && (
+              <a
+                href={`tel:${entrada.telefono.replace(/\s+/g, '')}`}
+                className="flex items-center gap-1.5 hover:text-ink"
+                title="Teléfono de contacto"
+              >
+                <Phone className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                {entrada.telefono}
+              </a>
+            )}
             <span className="flex items-center gap-1.5">
               <Laptop className="h-3.5 w-3.5 text-ink-faint" />
               {entrada.dispositivo}

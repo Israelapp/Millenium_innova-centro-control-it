@@ -164,6 +164,27 @@ def reinsertar_pedidos_legacy(filas: list[dict[str, Any]]) -> None:
             )
 
 
+# Columnas añadidas después de la primera versión. create_all() no modifica
+# tablas existentes, así que se añaden a mano en bases de datos ya creadas.
+COLUMNAS_NUEVAS: dict[str, dict[str, str]] = {
+    "entradas_taller": {"telefono": "VARCHAR(40)"},
+}
+
+
+def asegurar_columnas_nuevas() -> None:
+    """Añade (sin perder datos) las columnas que falten en tablas antiguas."""
+    inspector = inspect(engine)
+    tablas = set(inspector.get_table_names())
+    with engine.begin() as conexion:
+        for tabla, columnas in COLUMNAS_NUEVAS.items():
+            if tabla not in tablas:
+                continue
+            existentes = {c["name"] for c in inspector.get_columns(tabla)}
+            for nombre, tipo in columnas.items():
+                if nombre not in existentes:
+                    conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}"))
+
+
 class Base(DeclarativeBase):
     pass
 
