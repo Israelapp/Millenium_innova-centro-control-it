@@ -1,4 +1,4 @@
-; Instalador de Centro de Control IT - Millenium Innova
+﻿; Instalador de Centro de Control IT - Millenium Innova
 ; Generado para distribuir la app de escritorio (Windows + WebView2).
 
 #define AppName "Centro de Control IT"
@@ -53,6 +53,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 [Code]
 const
   PUERTO_RED = '8765';
+  // IP fija del ordenador servidor de la oficina (se propone por defecto a los clientes).
+  SERVIDOR_OFICINA = '192.168.1.25';
 
 var
   ModoPage: TInputOptionWizardPage;
@@ -83,7 +85,7 @@ begin
 
   ServidorPage := CreateInputQueryPage(ModoPage.ID,
     'Servidor', '¿Dónde está el ordenador servidor?',
-    'Escribe la IP (por ejemplo 192.168.1.20) o el nombre del ordenador servidor. ' +
+    'Escribe la IP (en la oficina: ' + SERVIDOR_OFICINA + ') o el nombre del ordenador servidor. ' +
     'Puedes verla en el servidor con el comando "ipconfig" (Dirección IPv4).');
   ServidorPage.Add('IP o nombre del servidor:', False);
 
@@ -92,7 +94,7 @@ begin
   if Previo = 'servidor' then ModoPage.SelectedValueIndex := 1
   else if Previo = 'cliente' then ModoPage.SelectedValueIndex := 2
   else ModoPage.SelectedValueIndex := 0;
-  ServidorPage.Values[0] := GetPreviousData('Servidor', '');
+  ServidorPage.Values[0] := GetPreviousData('Servidor', SERVIDOR_OFICINA);
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
@@ -129,11 +131,13 @@ begin
           '", "puerto": ' + PUERTO_RED + '}';
   SaveStringToFile(Dir + '\config.json', Json, False);
 
-  // Regla de firewall solo en el servidor (redes privadas y de dominio).
+  // Regla de firewall solo en el servidor. Vale para cualquier tipo de red
+  // (Windows a menudo marca la de la oficina como "Pública"), pero solo admite
+  // equipos de la misma red local (remoteip=localsubnet), nunca de internet.
   Exec(ExpandConstant('{sys}\netsh.exe'),
     'advfirewall firewall delete rule name="{#AppName}"', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
   if ModoElegido() = 'servidor' then
     Exec(ExpandConstant('{sys}\netsh.exe'),
       'advfirewall firewall add rule name="{#AppName}" dir=in action=allow protocol=TCP localport=' +
-      PUERTO_RED + ' profile=private,domain', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
+      PUERTO_RED + ' profile=any remoteip=localsubnet', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
 end;
