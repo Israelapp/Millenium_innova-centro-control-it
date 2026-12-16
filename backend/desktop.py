@@ -11,6 +11,8 @@ from pathlib import Path
 import uvicorn
 import webview
 
+from red_local import iniciar_respondedor, localizar_servidor
+
 # Puerto fijo en modo red: los clientes necesitan saber dónde está el servidor
 # y el firewall necesita una regla concreta (la crea el instalador).
 PUERTO_RED = 8765
@@ -41,7 +43,9 @@ def leer_configuracion() -> Configuracion:
     """Lee config.json y devuelve una Configuracion válida.
 
     El instalador escribe algo como:
-        {"modo": "cliente", "servidor": "192.168.1.20", "puerto": 8765}
+        {"modo": "cliente", "servidor": "", "puerto": 8765}
+
+    En modo cliente "servidor" es opcional: vacío = búsqueda automática en la red.
     """
     ruta = ruta_configuracion()
     # Sin archivo (desarrollo o instalación antigua): modo local, como antes.
@@ -65,11 +69,6 @@ def leer_configuracion() -> Configuracion:
         raise RuntimeError(
             f"Modo desconocido '{modo}' en {ruta}.\n\n"
             f"Valores permitidos: {', '.join(sorted(MODOS_VALIDOS))}."
-        )
-    if modo == "cliente" and not servidor:
-        raise RuntimeError(
-            f"Este equipo está configurado como cliente pero no indica servidor.\n\n"
-            f"Edita {ruta} o vuelve a ejecutar el instalador."
         )
     if not 1 <= puerto <= 65535:
         raise RuntimeError(f"Puerto no válido ({puerto}) en {ruta}.")
@@ -203,10 +202,12 @@ def main() -> None:
     titulo = TITULO
 
     if cfg.modo == "cliente":
-        url = f"http://{cfg.servidor}:{cfg.puerto}/"
-        if not esperar_servidor(f"{url}api/health", timeout=10):
+        # Sin depender de una IP fija: última dirección válida, nombre del equipo
+        # configurado o búsqueda automática en la red local.
+        encontrado = localizar_servidor(cfg.servidor, cfg.puerto)
+        if encontrado is None:
             raise RuntimeError(
-                f"No se puede conectar con el servidor {cfg.servidor}:{cfg.puerto}.\n\n"
+                "No se encuentra el servidor de Centro de Control IT en la red.\n\n"
                 "Comprueba que:\n"
                 " • El ordenador servidor está encendido y con Centro de Control IT abierto.\n"
                 " • Este equipo está conectado a la red de la oficina "
@@ -214,11 +215,18 @@ def main() -> None:
                 " • En el servidor se ha ejecutado \"Reparar conexion de red\".\n\n"
                 f"Configuración: {ruta_configuracion()}"
             )
-        titulo += f" · conectado a {cfg.servidor}"
+        host, puerto = encontrado
+        url = f"http://{host}:{puerto}/"
+        titulo += f" · conectado a {host}"
     else:
         servidor, url = arrancar_backend(base_dir, cfg)
         if cfg.modo == "servidor":
-            titulo += " · SERVIDOR (no cerrar)"
+            titulo += f" · SERVIDOR {socket.gethostname()} (no cerrar)"
+            # Responde a los clientes que buscan el servidor por la red.
+            try:
+                iniciar_respondedor(cfg.puerto)
+            except OSError:
+                pass  # Sin descubrimiento los clientes aún pueden usar nombre o caché.
 
     ventana = webview.create_window(
         title=titulo,

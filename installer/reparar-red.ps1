@@ -13,7 +13,9 @@ param([switch]$Silencioso)
 $ErrorActionPreference = 'Continue'
 $Regla = 'Centro de Control IT'
 $ReglaPrograma = 'Centro de Control IT (programa)'
+$ReglaBusqueda = 'Centro de Control IT (busqueda)'
 $Puerto = 8765
+$PuertoBusqueda = 8766
 $Config = Join-Path $env:ProgramData 'CentroControlIT\config.json'
 $Exe = Join-Path $PSScriptRoot 'CentroControlIT.exe'
 
@@ -41,6 +43,28 @@ Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
 Escribir ''
 
 if ($modo -eq 'cliente') {
+    if (-not $servidor) {
+        # Búsqueda automática (la misma que hace la aplicación al abrirse).
+        Escribir 'Buscando el servidor en la red...' 'Cyan'
+        try {
+            $udp = New-Object System.Net.Sockets.UdpClient
+            $udp.EnableBroadcast = $true
+            $udp.Client.ReceiveTimeout = 2500
+            $msg = [Text.Encoding]::ASCII.GetBytes('MILLENIUM_INNOVA_BUSCAR_SERVIDOR_V1')
+            [void]$udp.Send($msg, $msg.Length, '255.255.255.255', $PuertoBusqueda)
+            $origen = New-Object System.Net.IPEndPoint([Net.IPAddress]::Any, 0)
+            $resp = [Text.Encoding]::ASCII.GetString($udp.Receive([ref]$origen)).Split(' ')
+            $servidor = $origen.Address.ToString()
+            Ok "Servidor encontrado: $($resp[2]) ($servidor)"
+        } catch {
+            Fallo 'Ningún servidor ha respondido a la búsqueda automática.'
+            Escribir '   -> Comprueba que el servidor está encendido con la aplicación abierta y que'
+            Escribir '      en él se ha ejecutado "Reparar conexion de red".'
+            $servidor = $null
+        } finally { if ($udp) { $udp.Close() } }
+    }
+}
+if ($modo -eq 'cliente' -and $servidor) {
     Escribir "Probando conexión con el servidor $servidor`:$Puerto ..." 'Cyan'
     $r = Test-NetConnection -ComputerName $servidor -Port $Puerto -WarningAction SilentlyContinue
     if ($r.TcpTestSucceeded) {
@@ -75,9 +99,13 @@ elseif ($modo -eq 'servidor') {
     # 2) Reglas propias: puerto y programa, cualquier perfil, solo red local.
     Remove-NetFirewallRule -DisplayName $Regla -ErrorAction SilentlyContinue
     Remove-NetFirewallRule -DisplayName $ReglaPrograma -ErrorAction SilentlyContinue
+    Remove-NetFirewallRule -DisplayName $ReglaBusqueda -ErrorAction SilentlyContinue
     New-NetFirewallRule -DisplayName $Regla -Direction Inbound -Action Allow -Protocol TCP `
         -LocalPort $Puerto -Profile Any -RemoteAddress LocalSubnet | Out-Null
     Ok "Puerto $Puerto abierto para la red local"
+    New-NetFirewallRule -DisplayName $ReglaBusqueda -Direction Inbound -Action Allow -Protocol UDP `
+        -LocalPort $PuertoBusqueda -Profile Any -RemoteAddress LocalSubnet | Out-Null
+    Ok "Búsqueda automática (UDP $PuertoBusqueda) permitida para la red local"
     if (Test-Path $Exe) {
         New-NetFirewallRule -DisplayName $ReglaPrograma -Direction Inbound -Action Allow `
             -Program $Exe -Profile Any -RemoteAddress LocalSubnet | Out-Null
@@ -100,7 +128,7 @@ elseif ($modo -eq 'servidor') {
         Escribir "      puerto $Puerto como permitido también en ese programa."
     }
 }
-else {
+elseif ($modo -ne 'cliente') {
     Aviso 'Este equipo está en modo independiente (sin red). Vuelve a ejecutar el instalador'
     Escribir '   y elige Servidor o Cliente.'
 }

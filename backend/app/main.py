@@ -47,7 +47,7 @@ app.include_router(pedidos.router, prefix="/api")
 
 @app.get("/api/health")
 def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "app": "centro-control-it"}
 
 
 # Sirve la interfaz compilada (frontend/dist) cuando existe. Así la app

@@ -2,7 +2,7 @@
 ; Generado para distribuir la app de escritorio (Windows + WebView2).
 
 #define AppName "Centro de Control IT"
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #define AppPublisher "Millenium Innova"
 #define AppExeName "CentroControlIT.exe"
 
@@ -54,12 +54,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 ; Quita la regla de firewall del modo servidor (no falla si no existe).
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName}"""; Flags: runhidden; RunOnceId: "BorrarReglaFirewall"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} (programa)"""; Flags: runhidden; RunOnceId: "BorrarReglaPrograma"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName} (busqueda)"""; Flags: runhidden; RunOnceId: "BorrarReglaBusqueda"
 
 [Code]
 const
   PUERTO_RED = '8765';
-  // IP fija del ordenador servidor de la oficina (se propone por defecto a los clientes).
-  SERVIDOR_OFICINA = '192.168.1.25';
 
 var
   ModoPage: TInputOptionWizardPage;
@@ -89,17 +88,19 @@ begin
   ModoPage.Add('Cliente: conectarse al ordenador servidor');
 
   ServidorPage := CreateInputQueryPage(ModoPage.ID,
-    'Servidor', '¿Dónde está el ordenador servidor?',
-    'Escribe la IP (en la oficina: ' + SERVIDOR_OFICINA + ') o el nombre del ordenador servidor. ' +
-    'Puedes verla en el servidor con el comando "ipconfig" (Dirección IPv4).');
-  ServidorPage.Add('IP o nombre del servidor:', False);
+    'Servidor', 'Búsqueda automática del servidor',
+    'No hace falta saber la IP: al abrirse, la aplicación busca sola el ordenador servidor ' +
+    'en la red de la oficina.' + #13#10#13#10 +
+    'Opcional: si la búsqueda automática no lo encuentra, escribe aquí el NOMBRE del ' +
+    'ordenador servidor (aparece en el título de su ventana: "SERVIDOR nombre").');
+  ServidorPage.Add('Nombre del servidor (opcional, dejar vacío = automático):', False);
 
   // Al actualizar, recuerda lo elegido en la instalación anterior.
   Previo := GetPreviousData('Modo', 'local');
   if Previo = 'servidor' then ModoPage.SelectedValueIndex := 1
   else if Previo = 'cliente' then ModoPage.SelectedValueIndex := 2
   else ModoPage.SelectedValueIndex := 0;
-  ServidorPage.Values[0] := GetPreviousData('Servidor', SERVIDOR_OFICINA);
+  ServidorPage.Values[0] := GetPreviousData('Servidor', '');
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
@@ -111,16 +112,6 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = ServidorPage.ID) and (ModoElegido() <> 'cliente');
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-begin
-  Result := True;
-  if (CurPageID = ServidorPage.ID) and (Trim(ServidorPage.Values[0]) = '') then
-  begin
-    MsgBox('Indica la IP o el nombre del ordenador servidor.', mbError, MB_OK);
-    Result := False;
-  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

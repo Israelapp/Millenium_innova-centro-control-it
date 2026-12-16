@@ -3,7 +3,7 @@ import type { FiltroEstado, FiltroPrioridad } from '../components/BarraFiltros';
 import type { LlamadaTaller } from './useLLamada';
 import type { EntradaTaller, Prioridad } from '../type/control-it';
 
-type VistaActiva = 'taller' | 'llamadas' | 'pedidos';
+type VistaActiva = 'taller' | 'llamadas' | 'pedidos' | 'asistente';
 
 type EstadoEntrada = EntradaTaller['estado'];
 

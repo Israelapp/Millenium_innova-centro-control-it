@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { AlertCircle, Laptop, PhoneCall, ShoppingCart } from 'lucide-react';
+import { AlertCircle, Laptop, PhoneCall, ShoppingCart, Sparkles } from 'lucide-react';
+import { AsistenteDiagnostico } from './components/AsistenteDiagnostico';
 import { CarruselLateral } from './components/CarruselLateral';
 import { CabeceraApp } from './components/CabeceraApp';
 import { ModalNuevaEntrada, type EntradaConEdicion } from './components/ModalNuevaEntrada';
@@ -26,7 +27,7 @@ import { exportarWord, exportarPDF } from './utils/exportarDatos';
 import type { EntradaTaller, PedidoTaller } from './type/control-it';
 import './App.css';
 
-type VistaActiva = 'taller' | 'llamadas' | 'pedidos';
+type VistaActiva = 'taller' | 'llamadas' | 'pedidos' | 'asistente';
 
 function describirError(err: unknown) {
   return err instanceof Error ? err.message : 'Error inesperado';
@@ -93,6 +94,8 @@ function App() {
 
   const esVistaLlamadas = vistaActiva === 'llamadas';
   const esVistaPedidos = vistaActiva === 'pedidos';
+  const esVistaAsistente = vistaActiva === 'asistente';
+  const esVistaTaller = !esVistaLlamadas && !esVistaPedidos && !esVistaAsistente;
 
   const {
     filtroActual,
@@ -392,14 +395,14 @@ function App() {
           {/* Navegación segmentada */}
           <nav
             aria-label="Vistas del panel"
-            className="glass-soft mb-5 grid w-full grid-cols-3 gap-1.5 rounded-2xl p-1.5 sm:mb-6 sm:inline-flex sm:w-fit"
+            className="glass-soft mb-5 grid w-full grid-cols-4 gap-1.5 rounded-2xl p-1.5 sm:mb-6 sm:inline-flex sm:w-fit"
           >
             <button
               type="button"
               onClick={() => setVistaActiva('taller')}
-              aria-current={!esVistaLlamadas && !esVistaPedidos ? 'page' : undefined}
+              aria-current={esVistaTaller ? 'page' : undefined}
               className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
-                !esVistaLlamadas && !esVistaPedidos
+                esVistaTaller
                   ? 'btn-primary text-white'
                   : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
               }`}
@@ -411,7 +414,7 @@ function App() {
               </span>
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  !esVistaLlamadas && !esVistaPedidos
+                  esVistaTaller
                     ? 'bg-white/20'
                     : 'bg-[var(--surface-inset)] text-ink-muted'
                 }`}
@@ -464,16 +467,35 @@ function App() {
                 {pedidos.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setVistaActiva('asistente')}
+              aria-current={esVistaAsistente ? 'page' : undefined}
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
+                esVistaAsistente
+                  ? 'btn-primary text-white'
+                  : 'text-ink-muted hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate">
+                <span className="sm:hidden">Asistente</span>
+                <span className="hidden sm:inline">Asistente IA</span>
+              </span>
+            </button>
           </nav>
 
-          {esVistaPedidos ? (
+          {esVistaAsistente ? null : esVistaPedidos ? (
             <TarjetasMetricasPedidos pedidos={pedidos} cargando={mostrandoEsqueletos} />
           ) : (
             <TarjetasMetricas entradas={elementosMetricas} cargando={mostrandoEsqueletos} />
           )}
 
           <div className="glass rounded-3xl p-3.5 sm:p-6">
-            {esVistaPedidos ? (
+            {esVistaAsistente ? (
+              <AsistenteDiagnostico entradas={entradas} />
+            ) : esVistaPedidos ? (
               <>
                 <BarraFiltrosPedidos
                   totalFiltrados={totalFiltradosPedidos}
