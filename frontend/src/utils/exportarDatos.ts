@@ -168,8 +168,12 @@ function descargarBlob(blob: Blob, nombre: string): void {
   const enlace = document.createElement('a');
   enlace.href = url;
   enlace.download = nombre;
+  document.body.appendChild(enlace);
   enlace.click();
-  URL.revokeObjectURL(url);
+  enlace.remove();
+  // En la app de escritorio la descarga espera al diálogo "Guardar como":
+  // si la URL se revoca enseguida, el archivo se pierde.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function exportarWord(

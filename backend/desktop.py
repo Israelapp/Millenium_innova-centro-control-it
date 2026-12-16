@@ -207,8 +207,11 @@ def main() -> None:
         if not esperar_servidor(f"{url}api/health", timeout=10):
             raise RuntimeError(
                 f"No se puede conectar con el servidor {cfg.servidor}:{cfg.puerto}.\n\n"
-                "Comprueba que el ordenador servidor está encendido, con "
-                "Centro de Control IT abierto, y en la misma red que este equipo.\n\n"
+                "Comprueba que:\n"
+                " • El ordenador servidor está encendido y con Centro de Control IT abierto.\n"
+                " • Este equipo está conectado a la red de la oficina "
+                "(desde fuera de la oficina no se puede conectar).\n"
+                " • En el servidor se ha ejecutado \"Reparar conexion de red\".\n\n"
                 f"Configuración: {ruta_configuracion()}"
             )
         titulo += f" · conectado a {cfg.servidor}"
@@ -233,6 +236,9 @@ def main() -> None:
             servidor.should_exit = True
 
     ventana.events.closing += al_cerrar
+    # pywebview cancela por defecto TODAS las descargas (PDF/Word no se guardaban).
+    # Con esto se abre el diálogo "Guardar como" en la carpeta Descargas.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.start()
     if servidor is not None:
         servidor.should_exit = True
@@ -242,5 +248,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
+        # Solo el mensaje claro: sin "Unhandled exception" ni traceback.
         _mostrar_error(str(exc))
-        raise
+        sys.exit(1)
