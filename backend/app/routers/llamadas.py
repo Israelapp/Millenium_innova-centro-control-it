@@ -4,10 +4,25 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..estados import FINALIZADA, PENDIENTE, normalizar_estado
 from ..models import LlamadaTallerDB
 from ..schemas import LlamadaCreate, LlamadaOut, LlamadaUpdate, RegistroEdicionOut
 
 router = APIRouter(prefix="/llamadas", tags=["Llamadas"])
+
+
+def _ahora() -> str:
+    return datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+
+
+def _estado_valido(valor: str) -> str:
+    oficial = normalizar_estado(valor)
+    if oficial is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Estado no válido: {valor!r}. Usa Sin iniciar, En proceso o Finalizada.",
+        )
+    return oficial
 
 
 def _serializar_llamada(row: LlamadaTallerDB) -> dict[str, Any]:
@@ -28,6 +43,7 @@ def _serializar_llamada(row: LlamadaTallerDB) -> dict[str, Any]:
         "tecnico_asignado": row.tecnico_asignado,
         "estado": row.estado,
         "fecha": row.fecha,
+        "fecha_finalizacion": row.fecha_finalizacion,
         "ultima_edicion": ultima_edicion,
     }
 
@@ -40,6 +56,9 @@ def listar_llamadas(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 @router.post("", response_model=LlamadaOut, status_code=status.HTTP_201_CREATED)
 def crear_llamada(payload: LlamadaCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if db.get(LlamadaTallerDB, payload.id) is not None:
+        raise HTTPException(status_code=409, detail="Ya existe una llamada con ese identificador")
+    estado = _estado_valido(payload.estado or PENDIENTE)
     nueva = LlamadaTallerDB(
         id=payload.id,
         cliente=payload.cliente,
@@ -48,8 +67,9 @@ def crear_llamada(payload: LlamadaCreate, db: Session = Depends(get_db)) -> dict
         motivo=payload.motivo,
         prioridad=payload.prioridad,
         tecnico_asignado=payload.tecnico_asignado,
-        estado=payload.estado,
+        estado=estado,
         fecha=payload.fecha,
+        fecha_finalizacion=_ahora() if estado == FINALIZADA else None,
     )
     db.add(nueva)
     db.commit()
@@ -69,12 +89,25 @@ def actualizar_llamada(
 
     datos = payload.model_dump(exclude_unset=True)
     editado_por = datos.pop("editado_por", None) or registro.tecnico_asignado or "Soporte IT"
+    datos.pop("fecha_finalizacion", None)  # la fija el servidor
+
+    estado_anterior = normalizar_estado(registro.estado)
+    if datos.get("estado") is not None:
+        datos["estado"] = _estado_valido(datos["estado"])
+    else:
+        datos.pop("estado", None)
+    estado_nuevo = datos.get("estado", estado_anterior)
 
     for campo, valor in datos.items():
         setattr(registro, campo, valor)
 
+    if estado_nuevo == FINALIZADA and estado_anterior != FINALIZADA:
+        registro.fecha_finalizacion = _ahora()
+    elif estado_nuevo != FINALIZADA:
+        registro.fecha_finalizacion = None
+
     registro.editado_por = editado_por
-    registro.editado_en = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    registro.editado_en = _ahora()
 
     db.commit()
     db.refresh(registro)

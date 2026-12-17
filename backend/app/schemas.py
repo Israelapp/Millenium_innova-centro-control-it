@@ -54,6 +54,7 @@ class LlamadaBase(BaseModel):
     tecnico_asignado: str | None = None
     estado: str = "Pendiente"
     fecha: str
+    fecha_finalizacion: str | None = None
 
 
 class LlamadaCreate(LlamadaBase):

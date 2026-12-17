@@ -36,6 +36,7 @@ class LlamadaTallerDB(Base):
     fecha = Column(String(32), nullable=False)
     editado_por = Column(String(100), nullable=True)
     editado_en = Column(String(40), nullable=True)
+    fecha_finalizacion = Column(String(40), nullable=True)
 
 
 class PedidoTallerDB(Base):

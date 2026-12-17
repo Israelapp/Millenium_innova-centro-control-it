@@ -168,6 +168,7 @@ def reinsertar_pedidos_legacy(filas: list[dict[str, Any]]) -> None:
 # tablas existentes, así que se añaden a mano en bases de datos ya creadas.
 COLUMNAS_NUEVAS: dict[str, dict[str, str]] = {
     "entradas_taller": {"telefono": "VARCHAR(40)", "fecha_finalizacion": "VARCHAR(40)"},
+    "llamadas_taller": {"fecha_finalizacion": "VARCHAR(40)"},
 }
 
 
@@ -198,8 +199,33 @@ def normalizar_estados_entradas() -> dict[str, int]:
     from .estados import FINALIZADA, normalizar_estado
 
     resumen = {"finalizadas": 0, "otros_corregidos": 0, "con_resolucion_sin_finalizar": 0}
-    inspector = inspect(engine)
-    if "entradas_taller" not in inspector.get_table_names():
+    tablas = set(inspect(engine).get_table_names())
+
+    # Llamadas: mismo error ("Completado"/"Pendiente"). No tienen campo de
+    # solución, así que solo se traducen los nombres de estado.
+    if "llamadas_taller" in tablas:
+        with engine.begin() as conexion:
+            for fila in conexion.execute(text("SELECT id, estado FROM llamadas_taller")).mappings().all():
+                oficial = normalizar_estado(fila["estado"])
+                if not oficial or oficial == fila["estado"]:
+                    continue
+                if oficial == FINALIZADA:
+                    conexion.execute(
+                        text(
+                            "UPDATE llamadas_taller SET estado = :e, "
+                            "fecha_finalizacion = COALESCE(fecha_finalizacion, editado_en) WHERE id = :id"
+                        ),
+                        {"e": oficial, "id": fila["id"]},
+                    )
+                    resumen["finalizadas"] += 1
+                else:
+                    conexion.execute(
+                        text("UPDATE llamadas_taller SET estado = :e WHERE id = :id"),
+                        {"e": oficial, "id": fila["id"]},
+                    )
+                    resumen["otros_corregidos"] += 1
+
+    if "entradas_taller" not in tablas:
         return resumen
 
     with engine.begin() as conexion:

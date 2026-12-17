@@ -232,6 +232,13 @@ function App() {
   };
 
   const manejarAlternarEstadoLlamada = async (id: string) => {
+    const llamada = llamadas.find((item) => item.id === id);
+    if (
+      llamada?.estado === 'Finalizada' &&
+      !window.confirm(`¿Reabrir la llamada ${id}? Volverá a "En proceso" y saldrá de Finalizadas.`)
+    ) {
+      return;
+    }
     try {
       await alternarEstadoLlamada(id);
       notificar('info', 'Estado actualizado', id);

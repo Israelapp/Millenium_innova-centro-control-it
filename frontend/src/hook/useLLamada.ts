@@ -83,7 +83,9 @@ export function useLlamadasTaller() {
     async (id: string) => {
       const actual = llamadas.find((item) => item.id === id);
       if (!actual) return;
-      const nuevoEstado = actual.estado === 'Completado' ? 'Pendiente' : 'Completado';
+      // Antes alternaba "Completado"/"Pendiente", que el panel no reconoce.
+      // Ciclo: Pendiente -> En proceso -> Finalizada -> (reabrir) En proceso.
+      const nuevoEstado = actual.estado === 'En proceso' ? 'Finalizada' : 'En proceso';
       await editarLlamada(id, { estado: nuevoEstado });
     },
     [llamadas, editarLlamada]
