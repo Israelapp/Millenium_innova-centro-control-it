@@ -77,14 +77,17 @@ export function useEntradasTaller() {
     []
   );
 
+  // Ciclo: Sin iniciar -> En proceso -> Finalizada. Antes se guardaba
+  // "Completado", que el panel no reconoce: por eso nada llegaba a FINALIZADAS.
+  // Finalizar exige la solución, así que ese paso lo hace el formulario
+  // (modo finalizar) y aquí solo se avanza o se reabre.
   const alternarEstado = useCallback(
     async (id: string) => {
       const actual = entradas.find((item) => item.id === id);
       if (!actual) return;
-      const estaCompletado = String(actual.estado).toLowerCase().includes('complet');
-      const nuevoEstado = (
-        estaCompletado ? 'En proceso' : 'Completado'
-      ) as EntradaTaller['estado'];
+      // Sin iniciar -> En proceso, o reabrir una Finalizada -> En proceso.
+      const nuevoEstado: EntradaTaller['estado'] = 'En proceso';
+      if (actual.estado === nuevoEstado) return;
       await editarEntrada(id, { estado: nuevoEstado });
     },
     [entradas, editarEntrada]

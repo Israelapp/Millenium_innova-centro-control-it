@@ -4,10 +4,33 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..estados import FINALIZADA, PENDIENTE, normalizar_estado
 from ..models import EntradaTallerDB
 from ..schemas import EntradaCreate, EntradaOut, EntradaUpdate, RegistroEdicionOut
 
 router = APIRouter(prefix="/entradas", tags=["Entradas de Taller"])
+
+
+def _ahora() -> str:
+    return datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+
+
+def _estado_valido(valor: str) -> str:
+    oficial = normalizar_estado(valor)
+    if oficial is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Estado no válido: {valor!r}. Usa Sin iniciar, En proceso o Finalizada.",
+        )
+    return oficial
+
+
+def _exigir_solucion(mantenimiento: str | None) -> None:
+    if not (mantenimiento or "").strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Para finalizar la entrada indica la solución o el trabajo realizado.",
+        )
 
 
 def _serializar_entrada(row: EntradaTallerDB) -> dict[str, Any]:
@@ -30,6 +53,7 @@ def _serializar_entrada(row: EntradaTallerDB) -> dict[str, Any]:
         "mantenimiento": row.mantenimiento,
         "tecnico_asignado": row.tecnico_asignado,
         "estado": row.estado,
+        "fecha_finalizacion": row.fecha_finalizacion,
         "ultima_edicion": ultima_edicion,
     }
 
@@ -42,6 +66,12 @@ def listar_entradas(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 @router.post("", response_model=EntradaOut, status_code=status.HTTP_201_CREATED)
 def crear_entrada(payload: EntradaCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if db.get(EntradaTallerDB, payload.id) is not None:
+        # Evita duplicados (p. ej. doble clic o reintento de red).
+        raise HTTPException(status_code=409, detail="Ya existe una entrada con ese identificador")
+    estado = _estado_valido(payload.estado or PENDIENTE)
+    if estado == FINALIZADA:
+        _exigir_solucion(payload.mantenimiento)
     nueva = EntradaTallerDB(
         id=payload.id,
         para=payload.para,
@@ -53,7 +83,8 @@ def crear_entrada(payload: EntradaCreate, db: Session = Depends(get_db)) -> dict
         diagnostico=payload.diagnostico,
         mantenimiento=payload.mantenimiento,
         tecnico_asignado=payload.tecnico_asignado,
-        estado=payload.estado,
+        estado=estado,
+        fecha_finalizacion=_ahora() if estado == FINALIZADA else None,
     )
     db.add(nueva)
     db.commit()
@@ -73,12 +104,28 @@ def actualizar_entrada(
 
     datos = payload.model_dump(exclude_unset=True)
     editado_por = datos.pop("editado_por", None) or registro.tecnico_asignado or "Soporte IT"
+    datos.pop("fecha_finalizacion", None)  # la fija el servidor, no el cliente
+
+    estado_anterior = normalizar_estado(registro.estado)
+    if datos.get("estado") is not None:
+        datos["estado"] = _estado_valido(datos["estado"])
+    else:
+        datos.pop("estado", None)
+    estado_nuevo = datos.get("estado", estado_anterior)
+
+    if estado_nuevo == FINALIZADA and estado_anterior != FINALIZADA:
+        _exigir_solucion(datos.get("mantenimiento", registro.mantenimiento))
 
     for campo, valor in datos.items():
         setattr(registro, campo, valor)
 
+    if estado_nuevo == FINALIZADA and estado_anterior != FINALIZADA:
+        registro.fecha_finalizacion = _ahora()
+    elif estado_nuevo != FINALIZADA:
+        registro.fecha_finalizacion = None  # reabierta: deja de contar como finalizada
+
     registro.editado_por = editado_por
-    registro.editado_en = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    registro.editado_en = _ahora()
 
     db.commit()
     db.refresh(registro)

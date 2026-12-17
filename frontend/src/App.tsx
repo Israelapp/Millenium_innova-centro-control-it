@@ -71,6 +71,7 @@ function App() {
 
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('taller');
   const [modalEntradaAbierto, setModalEntradaAbierto] = useState(false);
+  const [finalizandoEntrada, setFinalizandoEntrada] = useState(false);
   const [entradaEnEdicion, setEntradaEnEdicion] = useState<EntradaConEdicion | null>(null);
   const [modalLlamadaAbierto, setModalLlamadaAbierto] = useState(false);
   const [llamadaEnEdicion, setLlamadaEnEdicion] = useState<LlamadaTaller | null>(null);
@@ -142,11 +143,13 @@ function App() {
   const mostrandoEsqueletos = cargandoVista && totalVista === 0;
 
   const abrirNuevaEntrada = () => {
+    setFinalizandoEntrada(false);
     setEntradaEnEdicion(null);
     setModalEntradaAbierto(true);
   };
 
   const abrirEditarEntrada = (entrada: EntradaConEdicion) => {
+    setFinalizandoEntrada(false);
     setEntradaEnEdicion(entrada);
     setModalEntradaAbierto(true);
   };
@@ -158,7 +161,13 @@ function App() {
 
   const manejarActualizarEntrada = async (actualizada: EntradaConEdicion) => {
     await editarEntrada(actualizada.id, actualizada);
-    notificar('exito', 'Entrada actualizada', `${actualizada.cliente} · ${actualizada.id}`);
+    notificar(
+      'exito',
+      actualizada.estado === 'Finalizada' && finalizandoEntrada
+        ? 'Entrada finalizada'
+        : 'Entrada actualizada',
+      `${actualizada.cliente} · ${actualizada.id}`
+    );
   };
 
   const manejarEliminarEntrada = async (id: string) => {
@@ -171,6 +180,20 @@ function App() {
   };
 
   const manejarAlternarEstadoEntrada = async (id: string) => {
+    const entrada = entradas.find((item) => item.id === id);
+    // Finalizar pide la solución: se abre el formulario en modo finalizar.
+    if (entrada?.estado === 'En proceso') {
+      setEntradaEnEdicion(entrada);
+      setFinalizandoEntrada(true);
+      setModalEntradaAbierto(true);
+      return;
+    }
+    if (
+      entrada?.estado === 'Finalizada' &&
+      !window.confirm(`¿Reabrir la entrada ${id}? Volverá a "En proceso" y saldrá de Finalizadas.`)
+    ) {
+      return;
+    }
     try {
       await alternarEstado(id);
       notificar('info', 'Estado actualizado', id);
@@ -570,10 +593,12 @@ function App() {
         onClose={() => {
           setModalEntradaAbierto(false);
           setEntradaEnEdicion(null);
+          setFinalizandoEntrada(false);
         }}
         onAddEntrada={manejarAgregarEntrada}
         onUpdateEntrada={manejarActualizarEntrada}
         entradaAEditar={entradaEnEdicion}
+        modoFinalizar={finalizandoEntrada}
       />
 
       <ModalNuevaLlamada

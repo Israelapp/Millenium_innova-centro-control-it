@@ -16,7 +16,8 @@ class EntradaBase(BaseModel):
     diagnostico: str | None = None
     mantenimiento: str | None = None
     tecnico_asignado: str | None = None
-    estado: str = "En proceso"
+    estado: str = "Sin iniciar"
+    fecha_finalizacion: str | None = None
 
 
 class EntradaCreate(EntradaBase):

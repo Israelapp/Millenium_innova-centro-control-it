@@ -23,6 +23,8 @@ export interface EntradaTaller {
   mantenimiento?: string;
   tecnicoAsignado: string | null;
   estado: EstadoTaller;
+  /** Fecha y hora en que se finalizó (la fija el servidor). */
+  fechaFinalizacion?: string | null;
 }
 
 export interface PedidoItem {

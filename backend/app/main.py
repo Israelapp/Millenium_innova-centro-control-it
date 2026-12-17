@@ -14,6 +14,7 @@ from .database import (
     crear_copia_seguridad,
     engine,
     extraer_pedidos_legacy,
+    normalizar_estados_entradas,
     reinsertar_pedidos_legacy,
 )
 from .routers import entradas, llamadas, pedidos
@@ -22,6 +23,7 @@ crear_copia_seguridad()
 pedidos_legacy = extraer_pedidos_legacy()
 Base.metadata.create_all(bind=engine)
 asegurar_columnas_nuevas()
+normalizar_estados_entradas()
 reinsertar_pedidos_legacy(pedidos_legacy)
 
 app = FastAPI(title="Centro de Control y Gestión IT API", version="1.0.0")

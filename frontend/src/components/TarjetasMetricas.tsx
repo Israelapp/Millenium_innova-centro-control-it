@@ -36,7 +36,10 @@ export function TarjetasMetricas({ entradas, cargando = false }: TarjetasMetrica
   const total = entradas.length;
   const enProceso = entradas.filter((item) => item.estado === 'En proceso').length;
   const finalizadas = entradas.filter((item) => item.estado === 'Finalizada').length;
-  const prioridadAlta = entradas.filter((item) => item.prioridad === 'Alta').length;
+  // Solo las activas: una entrada finalizada ya no requiere atención prioritaria.
+  const prioridadAlta = entradas.filter(
+    (item) => item.prioridad === 'Alta' && item.estado !== 'Finalizada'
+  ).length;
 
   const metricas = [
     {
