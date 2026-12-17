@@ -167,7 +167,7 @@ def reinsertar_pedidos_legacy(filas: list[dict[str, Any]]) -> None:
 # Columnas añadidas después de la primera versión. create_all() no modifica
 # tablas existentes, así que se añaden a mano en bases de datos ya creadas.
 COLUMNAS_NUEVAS: dict[str, dict[str, str]] = {
-    "entradas_taller": {"telefono": "VARCHAR(40)"},
+    "entradas_taller": {"telefono": "VARCHAR(40)", "fecha_finalizacion": "VARCHAR(40)"},
 }
 
 
@@ -183,6 +183,55 @@ def asegurar_columnas_nuevas() -> None:
             for nombre, tipo in columnas.items():
                 if nombre not in existentes:
                     conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}"))
+
+
+def normalizar_estados_entradas() -> dict[str, int]:
+    """Corrige estados guardados con un nombre distinto al oficial.
+
+    Versiones anteriores guardaban "Completado" al marcar una entrada como
+    solucionada, pero el panel solo reconoce "Finalizada": esas entradas nunca
+    llegaban a FINALIZADAS. Aquí se traducen al valor oficial sin tocar ningún
+    otro dato. Solo se finalizan las que un técnico marcó explícitamente como
+    terminadas; las que tienen texto de resolución pero siguen "En proceso" NO
+    se cambian (no hay confirmación de que estén terminadas).
+    """
+    from .estados import FINALIZADA, normalizar_estado
+
+    resumen = {"finalizadas": 0, "otros_corregidos": 0, "con_resolucion_sin_finalizar": 0}
+    inspector = inspect(engine)
+    if "entradas_taller" not in inspector.get_table_names():
+        return resumen
+
+    with engine.begin() as conexion:
+        filas = conexion.execute(
+            text("SELECT id, estado, mantenimiento, editado_en, fecha_finalizacion FROM entradas_taller")
+        ).mappings().all()
+        for fila in filas:
+            oficial = normalizar_estado(fila["estado"])
+            if oficial and oficial != fila["estado"]:
+                if oficial == FINALIZADA:
+                    # Fecha real desconocida: se usa la de la última modificación,
+                    # que es cuando se pulsó el estado.
+                    conexion.execute(
+                        text(
+                            "UPDATE entradas_taller SET estado = :e, "
+                            "fecha_finalizacion = COALESCE(fecha_finalizacion, editado_en) WHERE id = :id"
+                        ),
+                        {"e": oficial, "id": fila["id"]},
+                    )
+                    resumen["finalizadas"] += 1
+                else:
+                    conexion.execute(
+                        text("UPDATE entradas_taller SET estado = :e WHERE id = :id"),
+                        {"e": oficial, "id": fila["id"]},
+                    )
+                    resumen["otros_corregidos"] += 1
+            elif oficial != FINALIZADA and (fila["mantenimiento"] or "").strip():
+                resumen["con_resolucion_sin_finalizar"] += 1
+
+    if resumen["finalizadas"] or resumen["otros_corregidos"]:
+        print(f"[migracion] estados de entradas corregidos: {resumen}", flush=True)
+    return resumen
 
 
 class Base(DeclarativeBase):

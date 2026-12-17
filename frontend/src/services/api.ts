@@ -116,6 +116,7 @@ interface ApiEntradaTaller {
   tecnico_asignado?: string | null;
   estado: string;
   ultima_edicion?: ApiRegistroEdicion | null;
+  fecha_finalizacion?: string | null;
 }
 
 interface ApiLlamadaTaller {
@@ -169,6 +170,7 @@ function mapEntradaFromApi(item: ApiEntradaTaller): EntradaTaller {
     mantenimiento: item.mantenimiento ?? "",
     tecnicoAsignado: item.tecnico_asignado ?? "",
     estado: item.estado,
+    fechaFinalizacion: item.fecha_finalizacion ?? null,
     ultimaEdicion: item.ultima_edicion
       ? {
           tecnico: item.ultima_edicion.tecnico,

@@ -20,6 +20,8 @@ interface ModalProps {
   onAddEntrada: (nueva: EntradaTaller) => void | Promise<unknown>;
   onUpdateEntrada: (actualizada: EntradaTaller) => void | Promise<unknown>;
   entradaAEditar?: EntradaTaller | null;
+  /** Abre el formulario para finalizar: exige la solución y guarda estado Finalizada. */
+  modoFinalizar?: boolean;
 }
 
 const PRIORIDADES: Prioridad[] = ['Baja', 'Media', 'Alta', 'Urgente'];
@@ -30,16 +32,18 @@ export const ModalNuevaEntrada: React.FC<ModalProps> = ({
   onAddEntrada,
   onUpdateEntrada,
   entradaAEditar = null,
+  modoFinalizar = false,
 }) => {
   if (!isOpen) return null;
 
   return (
     <ContenidoEntrada
-      key={entradaAEditar?.id ?? 'nueva'}
+      key={`${entradaAEditar?.id ?? 'nueva'}-${modoFinalizar ? 'fin' : 'edit'}`}
       onClose={onClose}
       onAddEntrada={onAddEntrada}
       onUpdateEntrada={onUpdateEntrada}
       entradaAEditar={entradaAEditar}
+      modoFinalizar={modoFinalizar}
     />
   );
 };
@@ -51,6 +55,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
   onAddEntrada,
   onUpdateEntrada,
   entradaAEditar = null,
+  modoFinalizar = false,
 }) => {
   const [cliente, setCliente] = useState<string>(() => entradaAEditar?.cliente ?? '');
   const [telefono, setTelefono] = useState<string>(() => entradaAEditar?.telefono ?? '');
@@ -85,6 +90,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
   const panelRef = useDialogoAccesible(true, onClose);
 
   const esEdicion = Boolean(entradaAEditar);
+  const finalizando = esEdicion && modoFinalizar;
   const entradaEditando = entradaAEditar as EntradaConEdicion | null;
 
   // Si un ticket antiguo tiene un técnico que no está en la lista fija, lo incluimos para no perderlo al editar
@@ -97,6 +103,10 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
     e.preventDefault();
     if (enviando) return;
     if (!cliente.trim() || !dispositivo.trim()) return;
+    if (finalizando && !mantenimiento.trim()) {
+      setErrorEnvio('Para finalizar indica la solución o el trabajo realizado.');
+      return;
+    }
 
     setEnviando(true);
     setErrorEnvio(null);
@@ -121,6 +131,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
           para: empresa.trim() || 'MILLENIUM',
           prioridad,
           tecnicoAsignado: tecnicoFinal,
+          ...(finalizando ? { estado: 'Finalizada' as const } : {}),
           ultimaEdicion: {
             tecnico: responsableEdicion,
             fecha: new Date().toLocaleString(),
@@ -140,7 +151,7 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
           diagnostico: diagnosticoFinal,
           mantenimiento: mantenimientoFinal,
           tecnicoAsignado: tecnicoFinal,
-          estado: 'En proceso',
+          estado: 'Sin iniciar',
         };
         await onAddEntrada(nuevaEntrada);
       }
@@ -176,7 +187,11 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
               <Laptop className="h-4 w-4" />
             </span>
             <h3 id="modal-entrada-titulo" className="truncate text-base font-bold text-ink sm:text-lg">
-              {esEdicion ? `Editar Entrada ${entradaAEditar?.id}` : 'Registrar Nueva Entrada'}
+              {finalizando
+                ? `Finalizar Entrada ${entradaAEditar?.id}`
+                : esEdicion
+                  ? `Editar Entrada ${entradaAEditar?.id}`
+                  : 'Registrar Nueva Entrada'}
             </h3>
           </div>
           <button
@@ -250,10 +265,12 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
 
           <div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-              Intervención / Resolución
+              Intervención / Resolución{finalizando && ' *'}
             </label>
             <input
               type="text"
+              required={finalizando}
+              autoFocus={finalizando}
               value={mantenimiento}
               onChange={(e) => setMantenimiento(e.target.value)}
               placeholder="Ej. Cambio de fuente de alimentación y limpieza interna"
@@ -366,9 +383,11 @@ const ContenidoEntrada: React.FC<ContenidoEntradaProps> = ({
               {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
               {enviando
                 ? 'Guardando...'
-                : esEdicion
-                  ? 'Guardar Cambios'
-                  : 'Guardar Entrada'}
+                : finalizando
+                  ? 'Finalizar Entrada'
+                  : esEdicion
+                    ? 'Guardar Cambios'
+                    : 'Guardar Entrada'}
             </button>
           </div>
         </form>

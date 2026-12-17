@@ -2,7 +2,7 @@
 ; Generado para distribuir la app de escritorio (Windows + WebView2).
 
 #define AppName "Centro de Control IT"
-#define AppVersion "1.3.0"
+#define AppVersion "1.3.1"
 #define AppPublisher "Millenium Innova"
 #define AppExeName "CentroControlIT.exe"
 

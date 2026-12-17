@@ -16,9 +16,10 @@ class EntradaTallerDB(Base):
     diagnostico = Column(Text, nullable=True)
     mantenimiento = Column(Text, nullable=True)
     tecnico_asignado = Column(String(100), nullable=True)
-    estado = Column(String(30), nullable=False, default="En proceso")
+    estado = Column(String(30), nullable=False, default="Sin iniciar")
     editado_por = Column(String(100), nullable=True)
     editado_en = Column(String(40), nullable=True)
+    fecha_finalizacion = Column(String(40), nullable=True)
 
 
 class LlamadaTallerDB(Base):
